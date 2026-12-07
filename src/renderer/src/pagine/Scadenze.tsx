@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { dec, euro } from '../../../core/decimali'
 import { Scadenza } from '../../../core/archivio'
-import { VoceScadenzario, chiudiPerIntero, registraIncasso, riapri, scadenzario } from '../../../core/scadenze'
+import { VoceScadenzario, chiudiPerIntero, eliminaIncasso, registraIncasso, riapri, scadenzario } from '../../../core/scadenze'
 import { dataIt, impostazioniDi, oggi, useArchivio } from '../archivio'
 
 const ETICHETTE = { aperta: 'Aperta', parziale: 'Incassata in parte', scaduta: 'Scaduta', chiusa: 'Chiusa' }
@@ -14,9 +14,15 @@ export function PaginaScadenze() {
   const [errore, setErrore] = useState('')
   const [aperto, setAperto] = useState<string | null>(null)
   const [conto, setConto] = useState('')
+  const [modalita, setModalita] = useState('')
+  /** Data di incasso della singola riga; se vuota vale la data in alto. */
+  const [date, setDate] = useState<Record<string, string>>({})
+  const dataDi = (id: string) => date[id] || dataIncasso
+  const descrConto = (c?: string) => imp.pianoConti.find((x) => x.codice === c)?.descrizione ?? ''
   const imp = impostazioniDi(archivio)
   /** Conto di incasso: quello scelto, altrimenti quello della modalità di pagamento della fattura. */
-  const contoPer = (v: VoceScadenzario) => conto || imp.modalita.find((m) => m.codice === v.fattura.dati.fattura.pagamento?.modalita)?.conto
+  const modalitaPer = (v: VoceScadenzario) => modalita || v.fattura.dati.fattura.pagamento?.modalita
+  const contoPer = (v: VoceScadenzario) => conto || imp.modalita.find((m) => m.codice === modalitaPer(v))?.conto
 
   const voci = scadenzario(archivio.fatture, oggi(), !tutte)
   const aperte = voci.filter((v) => v.stato !== 'chiusa')
@@ -48,7 +54,14 @@ export function PaginaScadenze() {
       </div>
       <div className="barra-azioni">
         <label className="spunta"><input type="checkbox" checked={tutte} onChange={(e) => setTutte(e.target.checked)} /> Mostra anche le chiuse</label>
-        <label className="campo in-linea"><span>Data incasso</span><input type="date" value={dataIncasso} onChange={(e) => setDataIncasso(e.target.value)} /></label>
+        <label className="campo in-linea">
+          <span>Pagato con</span>
+          <select value={modalita} onChange={(e) => setModalita(e.target.value)}>
+            <option value="">Modalità della fattura</option>
+            {imp.modalita.filter((m) => m.attiva).map((m) => <option key={m.codice} value={m.codice}>{m.codice} – {m.descrizione}</option>)}
+          </select>
+        </label>
+        <label className="campo in-linea"><span>Data incasso proposta</span><input type="date" value={dataIncasso} onChange={(e) => setDataIncasso(e.target.value)} /></label>
         <label className="campo in-linea">
           <span>Incassato su</span>
           <select value={conto} onChange={(e) => setConto(e.target.value)}>
@@ -65,7 +78,7 @@ export function PaginaScadenze() {
           <thead>
             <tr>
               <th>Scadenza</th><th>Fattura</th><th>Cliente</th><th className="num">Importo</th><th className="num">Incassato</th><th className="num">Residuo</th><th>Stato</th>
-              <th title="Segna come incassata per intero">Saldata</th><th>Incasso parziale</th>
+              <th title="Segna come incassata per intero">Saldata</th><th>Data incasso</th><th>Incasso parziale</th>
             </tr>
           </thead>
           <tbody>
@@ -91,10 +104,15 @@ export function PaginaScadenze() {
                       checked={v.stato === 'chiusa'}
                       onChange={(e) =>
                         e.target.checked
-                          ? modifica(v, (s) => chiudiPerIntero(s, dataIncasso, contoPer(v)))
+                          ? modifica(v, (s) => chiudiPerIntero(s, dataDi(s.id), contoPer(v), modalitaPer(v)))
                           : confirm('Riaprire la scadenza annullando l’ultimo incasso registrato?') && modifica(v, (s) => riapri(s, true))
                       }
                     />
+                  </td>
+                  <td>
+                    {v.stato !== 'chiusa' && (
+                      <input type="date" value={dataDi(v.scadenza.id)} onChange={(e) => setDate({ ...date, [v.scadenza.id]: e.target.value })} />
+                    )}
                   </td>
                   <td>
                     {v.stato !== 'chiusa' && (
@@ -105,7 +123,7 @@ export function PaginaScadenze() {
                           value={importi[v.scadenza.id] ?? ''}
                           onChange={(e) => setImporti({ ...importi, [v.scadenza.id]: e.target.value })}
                         />
-                        <button disabled={!importi[v.scadenza.id]} onClick={() => modifica(v, (s) => registraIncasso(s, importi[s.id].replace(',', '.'), dataIncasso, undefined, contoPer(v)))}>
+                        <button disabled={!importi[v.scadenza.id]} onClick={() => modifica(v, (s) => registraIncasso(s, importi[s.id].replace(',', '.'), dataDi(s.id), undefined, contoPer(v), modalitaPer(v)))}>
                           Registra
                         </button>
                       </span>
@@ -114,8 +132,26 @@ export function PaginaScadenze() {
                 </tr>
                 {aperto === v.scadenza.id && (
                   <tr className="dettaglio">
-                    <td colSpan={9}>
-                      Incassi: {v.scadenza.incassi.map((i) => `${dataIt(i.data)} € ${euro(dec(i.importo))}${i.nota ? ` (${i.nota})` : ''}`).join(' · ')}
+                    <td colSpan={10}>
+                      <table className="incassi">
+                        <thead><tr><th>Data incasso</th><th className="num">Importo</th><th>Modalità</th><th>Conto</th><th>Nota</th><th /></tr></thead>
+                        <tbody>
+                          {v.scadenza.incassi.map((i) => (
+                            <tr key={i.id}>
+                              <td>{dataIt(i.data)}</td>
+                              <td className="num">{euro(dec(i.importo))}</td>
+                              <td>{i.modalita ?? v.fattura.dati.fattura.pagamento?.modalita ?? ''}</td>
+                              <td>{i.conto ? `${i.conto} – ${descrConto(i.conto)}` : ''}</td>
+                              <td>{i.nota}</td>
+                              <td className="azioni">
+                                <button className="pericolo" onClick={() => confirm(`Togliere l’incasso del ${dataIt(i.data)} di € ${euro(dec(i.importo))}?`) && modifica(v, (s) => eliminaIncasso(s, i.id))}>
+                                  Togli
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </td>
                   </tr>
                 )}

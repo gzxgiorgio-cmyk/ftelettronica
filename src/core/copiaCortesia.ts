@@ -1,6 +1,7 @@
 // Copia di cortesia della fattura in HTML, pronta da stampare o salvare in PDF.
 // Non ha valore fiscale: la fattura vera è l'XML trasmesso allo SdI.
 import { Calcolo } from './calcoli'
+import type { VoceIncasso } from './scadenze'
 import { TIPI_CASSA, TIPI_DOCUMENTO, MODALITA_PAGAMENTO, REGIMI_FISCALI } from './elenchi'
 import { Dec, dec, euro, formatta, totaleRiga } from './decimali'
 import { Anagrafica, Cedente, Cliente, DatiFattura, Indirizzo, Riga } from './tipi'
@@ -188,5 +189,37 @@ ${d.destinazione ? `<p><strong>Luogo di destinazione:</strong> ${esc(d.destinazi
 <table><thead><tr><th>Codice</th><th>Descrizione</th><th>U.M.</th><th class="n">Quantità</th>${prezzi ? '<th class="n">Prezzo</th><th class="n">Importo</th>' : ''}</tr></thead><tbody>${righe}</tbody></table>
 ${d.note ? `<p><strong>Note:</strong> ${esc(d.note)}</p>` : ''}
 <div class="firme"><div>Firma conducente</div><div>Firma vettore</div><div>Firma destinatario</div></div>
+</body></html>`
+}
+
+/** Report degli incassi di un periodo, stampabile in PDF per la contabilità. */
+export function stampaReportIncassi(
+  ced: Cedente,
+  voci: VoceIncasso[],
+  da: string,
+  a: string,
+  descrizioneConto: (c?: string) => string,
+  o: { colore?: string } = {},
+): string {
+  const colore = o.colore || '#1d2330'
+  const totale = voci.reduce((s, v) => s + v.importo, 0n)
+  const perConto = new Map<string, Dec>()
+  for (const v of voci) perConto.set(v.conto ?? '', (perConto.get(v.conto ?? '') ?? 0n) + v.importo)
+  const righe = voci
+    .map(
+      (v) => `<tr><td>${dataIt(v.data)}</td><td>${esc(v.cliente)}</td><td>${esc(v.fattura)} del ${dataIt(v.dataFattura)}</td><td>${dataIt(v.scadenza)}</td>
+      <td>${esc(v.modalita)}</td><td>${esc(v.conto)}${v.conto ? ' – ' + esc(descrizioneConto(v.conto)) : ''}</td><td class="n">${euro(v.importo)}</td></tr>`,
+    )
+    .join('')
+  const conti = [...perConto]
+    .map(([c, t]) => `<tr><td>${c ? `${esc(c)} – ${esc(descrizioneConto(c))}` : 'Senza conto'}</td><td class="n">${euro(t)}</td></tr>`)
+    .join('')
+  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Incassi</title><style>${stile(colore)}
+  @page { size: A4 landscape; } td, th { font-size: 9pt; }</style></head><body>
+<div class="estremi"><h1>Incassi dal ${dataIt(da)} al ${dataIt(a)}</h1><div><small>Ditta</small><strong>${esc(nome(ced))}</strong></div></div>
+<table><thead><tr><th>Data incasso</th><th>Cliente</th><th>Fattura</th><th>Scadenza</th><th>Modalità</th><th>Conto</th><th class="n">Importo</th></tr></thead>
+<tbody>${righe}</tbody></table>
+<div class="sotto"><div><table><thead><tr><th>Totale per conto</th><th class="n">Importo</th></tr></thead><tbody>${conti}</tbody></table></div>
+<div><table class="totali"><tbody><tr class="forte"><td>Totale incassi (${voci.length})</td><td class="n">€ ${euro(totale)}</td></tr></tbody></table></div></div>
 </body></html>`
 }

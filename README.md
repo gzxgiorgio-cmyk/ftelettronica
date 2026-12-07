@@ -20,7 +20,8 @@ Non invia nulla allo SdI: il file XML creato si carica sul portale *Fatture e Co
 - **Fatture emesse**: archivio con copia leggibile e XML, file XML e PDF, **Duplica** e **Nota di credito** (TD04 collegata alla fattura, con causale di storno).
 - **Numerazione**: il registro principale numera insieme fatture, note di credito e note di debito (1/2026, 2/2026…), ripartendo ogni anno. Per casi particolari si aggiungono **sezionali** con numerazione propria (1/A/2026). L'app propone il numero e blocca i doppioni.
 - **Importa XML**: carica fatture già fatte (`.xml` o firmate `.xml.p7m`, anche più file insieme), le valida con lo schema, ricalcola totali e IVA segnalando le differenze, e le aggiunge all'archivio con cliente e scadenze. Se non hai ancora inserito i tuoi dati, puoi prenderli dal cedente di un file.
-- **Scadenze**: importi da incassare e scaduti; incasso parziale (con importo) o chiusura per intero (spunta), con possibilità di riaprire.
+- **Scadenze**: importi da incassare e scaduti; incasso parziale (importo e data dell'incasso, riga per riga) o chiusura per intero (spunta), con modalità e conto banca/cassa. Ogni scadenza mostra lo storico degli incassi, e un incasso sbagliato si può togliere.
+- **Incassi**: report degli incassi per periodo e conto (data, cliente, fattura, scadenza, modalità, conto, importo, totali per conto), da esportare in CSV o stampare in PDF per la contabilità.
 - **Codici IVA**: tabella con codici brevi e riferimenti normativi prima e dopo il Testo unico IVA 2027. Dettagli in [docs/codici-iva.md](docs/codici-iva.md).
 
 ### Regole applicate
