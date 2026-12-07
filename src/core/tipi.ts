@@ -31,6 +31,24 @@ export interface Cedente extends Anagrafica {
   addebitaBollo?: boolean
   /** Cassa previdenziale o rivalsa INPS addebitata in fattura. */
   cassa?: ImpostazioniCassa
+  fax?: string
+  sitoWeb?: string
+  /** Iscrizione al Registro delle imprese (obbligatoria per le società). */
+  rea?: IscrizioneRea
+  /** Solo per professionisti iscritti a un albo. */
+  albo?: { nome: string; provincia?: string; numero?: string; data?: string }
+  /** Logo per la copia di cortesia, come data URL (PNG/JPG, max 500 KB). */
+  logo?: string
+}
+
+export interface IscrizioneRea {
+  ufficio: string // sigla provincia della Camera di commercio, es. "NO"
+  numero: string // es. "131137"
+  /** Solo società di capitali. */
+  capitaleSociale?: string
+  /** Solo S.r.l./S.p.A.: SU socio unico, SM più soci. */
+  socioUnico?: 'SU' | 'SM'
+  inLiquidazione?: boolean
 }
 
 export interface ImpostazioniCassa {
@@ -68,6 +86,10 @@ export interface Cliente extends Anagrafica {
   codiceIvaPredefinito?: string
   modalitaPagamento?: string
   giorniPagamento?: number
+  /** Condizione di pagamento (id della tabella condizioni), es. "30-60fm". */
+  condizionePagamento?: string
+  /** Conto cliente della contabilità. Se assente: clienti Italia o Estero dai parametri. */
+  conto?: string
   note?: string
 }
 
@@ -80,9 +102,13 @@ export interface Articolo {
   codiceIva: string
   /** La riga è soggetta a ritenuta d'acconto (se il cliente è sostituto d'imposta). */
   soggettoRitenuta?: boolean
+  /** Conto ricavo della contabilità. */
+  contoRicavo?: string
 }
 
 export interface Riga {
+  /** Codice articolo (solo per stampe e DDT). */
+  codiceArticolo?: string
   descrizione: string
   quantita?: string // stringhe decimali con il punto, es. "1.5"
   unitaMisura?: string
@@ -93,12 +119,25 @@ export interface Riga {
   ritenuta?: boolean
   /** Sconto in percentuale sulla riga, es. "10". */
   sconto?: string
+  /** Il prezzo è IVA inclusa: l'app scorpora l'IVA per ottenere il prezzo unitario. */
+  ivaInclusa?: boolean
+  /** Conto ricavo della contabilità (dall'articolo o dai parametri). */
+  contoRicavo?: string
+  /** Riga descrittiva (es. estremi del DDT): importi a zero, non entra nei totali. */
+  commento?: boolean
+  /** DDT da cui proviene la riga: alimenta DatiDDT nell'XML. */
+  ddt?: { numero: string; data: string }
 }
 
 export interface Pagamento {
   condizioni: 'TP01' | 'TP02' | 'TP03'
   modalita: string // MP01 contanti, MP05 bonifico, ...
+  /** Scadenza unica (pagamento completo). */
   scadenza?: string // AAAA-MM-GG
+  /** Più rate: una data per rata. L'importo viene diviso in parti uguali (l'ultima assorbe i centesimi). */
+  rate?: string[]
+  /** Condizione di pagamento da cui sono state calcolate le date (solo informativo). */
+  condizione?: string
   iban?: string
 }
 
@@ -115,6 +154,18 @@ export interface Fattura {
    */
   bollo?: 'auto' | 'si' | 'no'
   pagamento?: Pagamento
+  /** Tipo documento della ditta (tabella tipi documento), es. "fattura-margine". */
+  tipoDitta?: string
+  /** Esigibilità IVA: I immediata (predefinita), D differita (IVA per cassa), S scissione dei pagamenti. */
+  esigibilitaIva?: 'I' | 'D' | 'S'
+  /** Non scrivere DatiPagamento nell'XML. */
+  senzaDatiPagamento?: boolean
+  /** Dicitura "Inversione contabile" in AltriDatiGestionali delle righe invece che nel riferimento normativo. */
+  inversioneInAltriDati?: boolean
+  /** Documento non fiscale (prefattura): niente XML. */
+  prefattura?: boolean
+  /** DDT raggruppati in questa fattura differita (id dell'archivio DDT). */
+  ddtIds?: string[]
   /** Applica la cassa previdenziale impostata nei dati del cedente (predefinito: sì). */
   cassa?: boolean
   /**
