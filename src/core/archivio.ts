@@ -1,0 +1,97 @@
+// Struttura dell'archivio locale (un file JSON nella cartella dati dell'app).
+import { Articolo, Cedente, Cliente, DatiFattura } from './tipi'
+
+export interface Incasso {
+  id: string
+  data: string
+  importo: string
+  nota?: string
+}
+
+export interface Scadenza {
+  id: string
+  data: string
+  importo: string
+  incassi: Incasso[]
+  /** Chiusa a mano anche se il residuo non è zero (es. abbuono, stralcio). */
+  chiusaManualmente?: boolean
+}
+
+export interface FatturaArchiviata {
+  id: string
+  dati: DatiFattura
+  nomeFile: string
+  xml: string
+  creataIl: string
+  totale: string
+  netto: string
+  scadenze: Scadenza[]
+}
+
+/** Registro di numerazione aggiuntivo (sezionale), es. "A" per un'attività separata. */
+export interface Sezionale {
+  codice: string // 1-5 caratteri, entra nel numero: 1/A/2026
+  descrizione: string
+}
+
+export interface Archivio {
+  versione: 1
+  /** Registri aggiuntivi. Il registro principale esiste sempre e non è in questo elenco. */
+  sezionali?: Sezionale[]
+  cedente?: Cedente
+  clienti: Cliente[]
+  articoli: Articolo[]
+  fatture: FatturaArchiviata[]
+  /** Ultimo progressivo invio usato (diventa la parte finale del nome file). */
+  ultimoProgressivo: number
+}
+
+export function archivioVuoto(): Archivio {
+  return { versione: 1, clienti: [], articoli: [], fatture: [], ultimoProgressivo: 0 }
+}
+
+export function nuovoId(): string {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+}
+
+/** Progressivo invio: 5 caratteri, numerico con zeri davanti (00001, 00002...). */
+export function prossimoProgressivo(a: Archivio): string {
+  return String(a.ultimoProgressivo + 1).padStart(5, '0')
+}
+
+const registro = (sezionale?: string) => (sezionale ?? '').trim().toUpperCase()
+
+/** Formato del numero: "N/AAAA" nel registro principale, "N/SEZ/AAAA" nei sezionali. */
+export function formattaNumero(n: number, anno: string, sezionale?: string): string {
+  const s = registro(sezionale)
+  return s ? `${n}/${s}/${anno}` : `${n}/${anno}`
+}
+
+/**
+ * Numero proposto: progressivo annuale per registro. Nel registro principale fatture,
+ * note di credito e note di debito condividono la stessa sequenza.
+ */
+export function prossimoNumero(a: Archivio, data: string, sezionale?: string): string {
+  const anno = data.slice(0, 4)
+  const s = registro(sezionale)
+  let max = 0
+  for (const f of a.fatture) {
+    if (f.dati.fattura.data.slice(0, 4) !== anno || registro(f.dati.fattura.sezionale) !== s) continue
+    const n = parseInt(f.dati.fattura.numero, 10)
+    if (!Number.isNaN(n) && n > max) max = n
+  }
+  return formattaNumero(max + 1, anno, s)
+}
+
+/** Esiste già un documento con lo stesso numero, nello stesso anno e registro? */
+export function numeroGiaUsato(a: Archivio, numero: string, data: string, sezionale?: string): boolean {
+  const anno = data.slice(0, 4)
+  const s = registro(sezionale)
+  const norm = numero.trim().toUpperCase()
+  return a.fatture.some(
+    (f) =>
+      f.dati.fattura.data.slice(0, 4) === anno &&
+      registro(f.dati.fattura.sezionale) === s &&
+      f.dati.fattura.numero.trim().toUpperCase() === norm,
+  )
+}
