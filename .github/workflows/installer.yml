@@ -16,7 +16,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        # Mac escluso per ora: i server Mac di GitHub restano spesso senza posto e il job viene annullato.
+        # Per riattivarlo aggiungi macos-latest all'elenco.
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
