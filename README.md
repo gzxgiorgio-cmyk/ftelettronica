@@ -11,6 +11,7 @@ Non invia nulla allo SdI: il file XML creato si carica sul portale *Fatture e Co
 - **Articoli**: servizi e prodotti ricorrenti con prezzo, codice IVA e ritenuta.
 - **Nuova fattura**: righe, IVA, riepiloghi, ritenuta d'acconto, bollo automatico, riferimenti normativi, totale e netto a pagare. Crea l'XML, lo valida e lo salva con il nome corretto (`IT<codice fiscale>_<progressivo>.xml`).
 - **Fatture emesse**: archivio, anteprima XML, nuovo salvataggio del file.
+- **Importa XML**: carica fatture già fatte (`.xml` o firmate `.xml.p7m`, anche più file insieme), le valida con lo schema, ricalcola totali e IVA segnalando le differenze, e le aggiunge all'archivio con cliente e scadenze. Se non hai ancora inserito i tuoi dati, puoi prenderli dal cedente di un file.
 - **Scadenze**: importi da incassare e scaduti; incasso parziale (con importo) o chiusura per intero (spunta), con possibilità di riaprire.
 - **Codici IVA**: tabella con codici brevi e riferimenti normativi prima e dopo il Testo unico IVA 2027. Dettagli in [docs/codici-iva.md](docs/codici-iva.md).
 

@@ -9,6 +9,7 @@ const api = {
   esportaBackup: (): Promise<boolean> => ipcRenderer.invoke('archivio:esporta'),
   importaBackup: (): Promise<Archivio | null> => ipcRenderer.invoke('archivio:importa'),
   validaXml: (xml: string): Promise<EsitoValidazione> => ipcRenderer.invoke('xml:valida', xml),
+  apriXml: (): Promise<{ nome: string; contenuto: Uint8Array }[]> => ipcRenderer.invoke('xml:apri'),
   salvaXml: (nomeFile: string, xml: string): Promise<string | null> => ipcRenderer.invoke('xml:salva', nomeFile, xml),
 }
 

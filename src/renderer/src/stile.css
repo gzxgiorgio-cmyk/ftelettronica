@@ -97,3 +97,5 @@ li.avviso { color: var(--avviso); }
 .stato-chiusa td { color: var(--tenue); }
 
 pre.xml { background: #17202e; color: #d6deeb; padding: 16px; border-radius: 8px; overflow: auto; font-size: 12px; max-height: 480px; margin-top: 16px; }
+.importata + .importata { border-top: 1px solid var(--bordo); padding-top: 12px; margin-top: 12px; }
+.importata .tabella td:first-child { width: 120px; color: var(--tenue); font-size: 12px; font-weight: 600; }

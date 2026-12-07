@@ -1,6 +1,6 @@
 import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { Archivio, archivioVuoto } from '../core/archivio'
 import { validaXsd } from '../core/validazione'
 
@@ -50,6 +50,17 @@ ipcMain.handle('archivio:importa', async (e) => {
 })
 
 ipcMain.handle('xml:valida', (_e, xml: string) => validaXsd(xml, cartellaSchemi))
+
+ipcMain.handle('xml:apri', async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender)!
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Scegli le fatture XML da importare',
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Fatture elettroniche', extensions: ['xml', 'p7m', 'XML', 'P7M'] }],
+  })
+  if (r.canceled) return []
+  return r.filePaths.map((f) => ({ nome: basename(f), contenuto: new Uint8Array(readFileSync(f)) }))
+})
 
 ipcMain.handle('xml:salva', async (e, nomeFile: string, xml: string) => {
   const win = BrowserWindow.fromWebContents(e.sender)!

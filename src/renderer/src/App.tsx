@@ -5,6 +5,7 @@ import { PaginaArticoli } from './pagine/Articoli'
 import { PaginaClienti } from './pagine/Clienti'
 import { PaginaCodiciIva } from './pagine/CodiciIva'
 import { PaginaFatture } from './pagine/Fatture'
+import { PaginaImporta } from './pagine/Importa'
 import { PaginaMieiDati } from './pagine/MieiDati'
 import { PaginaNuovaFattura } from './pagine/NuovaFattura'
 import { PaginaScadenze } from './pagine/Scadenze'
@@ -12,6 +13,7 @@ import { PaginaScadenze } from './pagine/Scadenze'
 const PAGINE = {
   nuova: 'Nuova fattura',
   fatture: 'Fatture emesse',
+  importa: 'Importa XML',
   scadenze: 'Scadenze',
   clienti: 'Clienti',
   articoli: 'Articoli',
@@ -52,6 +54,7 @@ export function App() {
         <main className="contenuto">
           {pagina === 'nuova' && <PaginaNuovaFattura />}
           {pagina === 'fatture' && <PaginaFatture />}
+          {pagina === 'importa' && <PaginaImporta />}
           {pagina === 'scadenze' && <PaginaScadenze />}
           {pagina === 'clienti' && <PaginaClienti />}
           {pagina === 'articoli' && <PaginaArticoli />}
