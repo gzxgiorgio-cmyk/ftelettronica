@@ -130,6 +130,11 @@ describe('tabella codici IVA', () => {
 })
 
 describe('validazione', () => {
+  it('lo schema ufficiale 1.2.4 accetta il regime RF21 (2027)', async () => {
+    const d = base({ data: '2027-01-15', righe: [{ descrizione: 'Attività', prezzoUnitario: '100', codiceIva: '00-FORF' }] }, { regimeFiscale: 'RF21', ritenuta: undefined })
+    expect((await valida(generaFattura(d).xml)).valida).toBe(true)
+  })
+
   it('lo schema segnala un CAP sbagliato', async () => {
     const d = base()
     d.cliente.sede.cap = '201'

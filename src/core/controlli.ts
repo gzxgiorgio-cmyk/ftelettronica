@@ -68,6 +68,8 @@ export function controllaFattura(dati: DatiFattura): Problema[] {
     avv('righe', 'Sei in regime forfetario (RF19) ma ci sono righe con IVA: di solito si usa il codice 00-FORF.')
   if (cedente.regimeFiscale === 'RF19' && cliente.sostitutoImposta && cedente.ritenuta)
     avv('ritenuta', 'I forfetari di norma non subiscono la ritenuta d\'acconto: controlla le impostazioni.')
+  if (cedente.regimeFiscale === 'RF21' && fattura.data < '2027-01-11')
+    avv('cedente.regimeFiscale', 'Il regime RF21 è accettato dallo SdI solo dall\'11 gennaio 2027.')
   if (calcolo.righe.some((r) => r.codice.daVerificare) && fattura.data >= '2027-01-01')
     avv('riferimentoNormativo', 'Alcuni riferimenti normativi 2027 (Testo unico IVA) non sono ancora confermati dall\'Agenzia: controllali.')
   if (calcolo.totale <= 0n && fattura.tipoDocumento === 'TD01')

@@ -12,8 +12,9 @@
 // Per questo ogni voce ha due riferimenti normativi: uno valido fino al 31/12/2026 e uno dal
 // 1/1/2027. L'app sceglie quello giusto in base alla data della fattura.
 //
-// I riferimenti 2027 marcati `daVerificare` vengono da fonti professionali (studi, software house)
-// e non ancora dal testo ufficiale dell'Agenzia: controllali prima di usarli.
+// I riferimenti 2027 senza `daVerificare` coincidono con le descrizioni dello schema ufficiale
+// FPR12 v1.2.4 (fatturapa.gov.it, specifiche 1.5 del formato). Quelli marcati `daVerificare` vengono
+// da fonti professionali (studi, software house) e non ancora da un testo ufficiale: controllali.
 // Il campo RiferimentoNormativo del tracciato ammette al massimo 100 caratteri.
 
 export const DATA_TESTO_UNICO = '2027-01-01'
@@ -60,13 +61,13 @@ export const CODICI_IVA: CodiceIva[] = [
     codice: '00-TERR', aliquota: '0.00', natura: 'N2.1', gruppo: 'Non soggetto',
     descrizione: 'Non soggette per territorialità (es. servizi a soggetti UE/extra UE)',
     rif2026: 'Non soggetta art. 7-ter DPR 633/72',
-    rif2027: 'Non soggetta art. 17 D.Lgs. 10/2026', daVerificare: true, bollo: true,
+    rif2027: 'Non soggetta artt. 17-20 D.Lgs. 10/2026', daVerificare: true, bollo: true,
   },
   {
     codice: '00-FORF', aliquota: '0.00', natura: 'N2.2', gruppo: 'Non soggetto',
     descrizione: 'Regime forfetario',
     rif2026: 'Operazione senza IVA ex art. 1 c. 54-89 L. 190/2014',
-    rif2027: 'Operazione senza IVA - regime forfetario artt. 232-243 D.Lgs. 117/2026', daVerificare: true, bollo: true,
+    rif2027: 'Operazione senza IVA - regime forfetario artt. 232-243 D.Lgs. 117/2026', bollo: true,
   },
   {
     codice: '00-MINIMI', aliquota: '0.00', natura: 'N2.2', gruppo: 'Non soggetto',
@@ -114,7 +115,7 @@ export const CODICI_IVA: CodiceIva[] = [
     codice: '00-NIALTRO', aliquota: '0.00', natura: 'N3.6', gruppo: 'Non imponibile',
     descrizione: 'Non imponibili: altre operazioni che non concorrono al plafond',
     rif2026: 'Non imponibile art. 7-bis c. 1 DPR 633/72',
-    rif2027: 'Non imponibile art. 15 c. 1 D.Lgs. 10/2026', daVerificare: true, bollo: true,
+    rif2027: 'Non imponibile artt. 48, 49, 50 e 52 D.Lgs. 10/2026', daVerificare: true, bollo: true,
   },
   {
     codice: '00-ESE', aliquota: '0.00', natura: 'N4', gruppo: 'Esente',
@@ -126,7 +127,7 @@ export const CODICI_IVA: CodiceIva[] = [
     codice: '00-MARG', aliquota: '0.00', natura: 'N5', gruppo: 'Regime del margine',
     descrizione: 'Regime del margine / IVA non esposta in fattura',
     rif2026: 'Regime del margine art. 36 D.L. 41/95',
-    rif2027: 'Regime del margine art. 143 D.Lgs. 10/2026', daVerificare: true, bollo: false,
+    rif2027: 'Regime del margine artt. 143-148 D.Lgs. 10/2026', bollo: false,
   },
   {
     codice: '00-RC-ROTT', aliquota: '0.00', natura: 'N6.1', gruppo: 'Reverse charge',
@@ -186,7 +187,7 @@ export const CODICI_IVA: CodiceIva[] = [
     codice: '00-OSS', aliquota: '0.00', natura: 'N7', gruppo: 'IVA assolta in altro Stato UE',
     descrizione: 'IVA assolta in altro Stato UE (vendite a distanza, servizi elettronici, OSS)',
     rif2026: 'IVA assolta in altro Stato UE art. 7-octies DPR 633/72',
-    rif2027: 'IVA assolta in altro Stato UE art. 23 D.Lgs. 10/2026', daVerificare: true, bollo: false,
+    rif2027: 'IVA assolta in altro Stato UE art. 23 e artt. 149-151 D.Lgs. 10/2026', bollo: false,
   },
 ]
 

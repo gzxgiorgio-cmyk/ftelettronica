@@ -29,6 +29,7 @@ export const REGIMI_FISCALI: [string, string][] = [
   ['RF18', 'Altro'],
   ['RF19', 'Forfetario'],
   ['RF20', 'Franchigia IVA transfrontaliera'],
+  ['RF21', 'Forfetario APS/ODV (art. 86 D.Lgs. 117/2017), dal 2027'],
 ]
 
 export const MODALITA_PAGAMENTO: [string, string][] = [

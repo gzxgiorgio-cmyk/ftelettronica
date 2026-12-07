@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { validateXML } from 'xmllint-wasm'
 
-export const FILE_SCHEMA = 'Schema_del_file_xml_FatturaPA_v1.2.3.xsd'
+export const FILE_SCHEMA = 'Schema_VFPR12_v1.2.4.xsd'
 export const FILE_XMLDSIG = 'xmldsig-core-schema.xsd'
 
 export interface ErroreValidazione {
