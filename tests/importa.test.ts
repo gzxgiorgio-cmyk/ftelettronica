@@ -54,6 +54,18 @@ describe('importazione XML', () => {
     expect(leggiFattura(estraiXml(enc(b64))).fatture[0].dati.fattura.numero).toBe('1/2026')
   })
 
+  it('rilegge cassa, sconti e fattura collegata', () => {
+    const orig = base(
+      { tipoDocumento: 'TD04', collegata: { numero: '1/2026', data: '2026-11-30' }, righe: [{ descrizione: 'X', quantita: '2', prezzoUnitario: '100', sconto: '15', codiceIva: '22-ORD' }] },
+      { cassa: { tipo: 'TC22', aliquota: '4.00', soggettoRitenuta: true } },
+    )
+    const r = generaFattura(orig)
+    const f = leggiFattura(r.xml).fatture[0]
+    expect(f.avvisi).toEqual([])
+    expect(f.dati.cedente.cassa).toEqual({ tipo: 'TC22', aliquota: '4.00', codiceIva: '22-ORD', soggettoRitenuta: true })
+    expect(generaFattura(f.dati).xml).toBe(r.xml)
+  })
+
   it('rifiuta file che non sono fatture', () => {
     expect(() => estraiXml(enc('<ciao/>'))).toThrow(/non contiene/)
   })

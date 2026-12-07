@@ -74,6 +74,25 @@ ipcMain.handle('xml:salva', async (e, nomeFile: string, xml: string) => {
   return r.filePath
 })
 
+ipcMain.handle('pdf:salva', async (e, html: string, nomeFile: string) => {
+  const win = BrowserWindow.fromWebContents(e.sender)!
+  const r = await dialog.showSaveDialog(win, {
+    title: 'Salva copia di cortesia PDF',
+    defaultPath: join(app.getPath('documents'), nomeFile),
+    filters: [{ name: 'PDF', extensions: ['pdf'] }],
+  })
+  if (r.canceled || !r.filePath) return null
+  const stampa = new BrowserWindow({ show: false, webPreferences: { javascript: false } })
+  try {
+    await stampa.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
+    const pdf = await stampa.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true })
+    writeFileSync(r.filePath, pdf)
+  } finally {
+    stampa.destroy()
+  }
+  return r.filePath
+})
+
 function creaFinestra() {
   const win = new BrowserWindow({
     width: 1280,

@@ -3,7 +3,7 @@
 import { XMLParser } from 'fast-xml-parser'
 import { calcolaFattura } from './calcoli'
 import { CODICI_IVA, CodiceIva } from './codiciIva'
-import { dec, formatta, totaleRiga } from './decimali'
+import { dec, formatta, totaleRiga, totaleRigaScontata } from './decimali'
 import { nuovoId } from './archivio'
 import { Anagrafica, Cedente, Cliente, DatiFattura, Indirizzo, Riga } from './tipi'
 
@@ -29,6 +29,7 @@ export interface FileLetto {
 const SEMPRE_ARRAY = new Set([
   'FatturaElettronicaBody', 'DettaglioLinee', 'DatiRiepilogo', 'DatiPagamento', 'DettaglioPagamento',
   'Causale', 'DatiRitenuta', 'ScontoMaggiorazione', 'CodiceArticolo', 'AltriDatiGestionali',
+  'DatiCassaPrevidenziale', 'DatiFattureCollegate',
 ])
 
 /** Estrae l'XML da un file .xml oppure da un .xml.p7m firmato (formato CAdES, anche in base64). */
@@ -110,7 +111,17 @@ export function leggiFattura(xml: string): FileLetto {
     }
     if (ritenute.some((r) => !['RT01', 'RT02'].includes(r.TipoRitenuta)))
       avvisi.push('Contributi previdenziali (INPS/ENASARCO…) non ancora gestiti: ignorati.')
-    if (g.DatiCassaPrevidenziale) avvisi.push('Cassa previdenziale non ancora gestita: ignorata.')
+    const casse = (g.DatiCassaPrevidenziale ?? []) as any[]
+    if (casse.length > 1) avvisi.push('Più casse previdenziali nello stesso documento: importata solo la prima.')
+    if (casse[0]) {
+      const c = casse[0]
+      ced.cassa = {
+        tipo: c.TipoCassa,
+        aliquota: formatta(dec(c.AlCassa)),
+        codiceIva: codiceDa(c.AliquotaIVA, c.Natura, undefined, cedente.regimeFiscale)?.codice,
+        soggettoRitenuta: c.Ritenuta === 'SI',
+      }
+    }
     if (g.ScontoMaggiorazione) avvisi.push('Sconti sul totale documento non gestiti: ignorati.')
 
     const riepiloghi = (body.DatiBeniServizi.DatiRiepilogo ?? []) as any[]
@@ -123,8 +134,14 @@ export function leggiFattura(xml: string): FileLetto {
       if (rif && codice.natura) riferimenti[codice.codice] = rif
       let quantita: string | undefined = l.Quantita
       let prezzo: string = l.PrezzoUnitario
-      const atteso = totaleRiga(dec(quantita ?? '1'), dec(prezzo))
+      const sm = (l.ScontoMaggiorazione ?? []) as any[]
+      let sconto: string | undefined
+      if (sm.length === 1 && sm[0].Tipo === 'SC' && sm[0].Percentuale) sconto = formatta(dec(sm[0].Percentuale), 0, 8)
+      const atteso = sconto
+        ? totaleRigaScontata(dec(quantita ?? '1'), dec(prezzo), dec(sconto))
+        : totaleRiga(dec(quantita ?? '1'), dec(prezzo))
       if (atteso !== dec(l.PrezzoTotale)) {
+        sconto = undefined
         avvisi.push(`Riga ${l.NumeroLinea}: sconto o arrotondamento sulla riga, importata con il prezzo totale (${l.PrezzoTotale}).`)
         quantita = '1'
         prezzo = l.PrezzoTotale
@@ -136,8 +153,10 @@ export function leggiFattura(xml: string): FileLetto {
         prezzoUnitario: formatta(dec(prezzo), 2, 8),
         codiceIva: codice.codice,
         ritenuta: l.Ritenuta === 'SI',
+        sconto,
       }
     })
+    const collegata = ((body.DatiGenerali.DatiFattureCollegate ?? []) as any[])[0]
 
     const pagamenti = ((body.DatiPagamento ?? []) as any[]).flatMap((p) =>
       ((p.DettaglioPagamento ?? []) as any[]).map((d) => ({ condizioni: p.CondizioniPagamento, ...d })),
@@ -156,6 +175,7 @@ export function leggiFattura(xml: string): FileLetto {
         righe,
         bollo: g.DatiBollo ? 'si' : 'no',
         riferimentiNormativi: riferimenti,
+        collegata: collegata?.IdDocumento ? { numero: collegata.IdDocumento, data: collegata.Data ?? '' } : undefined,
         pagamento: primo
           ? { condizioni: primo.condizioni ?? 'TP02', modalita: primo.ModalitaPagamento, scadenza: primo.DataScadenzaPagamento, iban: primo.IBAN }
           : undefined,

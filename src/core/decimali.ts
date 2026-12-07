@@ -56,6 +56,18 @@ export function totaleRiga(quantita: Dec, prezzo: Dec): Dec {
   return neg ? -r : r
 }
 
+/** Totale riga con sconto percentuale: quantità × prezzo × (1 − sconto/100), ai centesimi. */
+export function totaleRigaScontata(quantita: Dec, prezzo: Dec, scontoPercento: Dec): Dec {
+  const lordo = quantita * prezzo // scala 16
+  const cento = FATTORE * 100n
+  const netto = (lordo * (cento - scontoPercento)) / cento // scala 16 (troncamento oltre la 16a cifra)
+  const passo = FATTORE * 10n ** BigInt(SCALA - 2)
+  const neg = netto < 0n
+  const abs = neg ? -netto : netto
+  const r = ((abs + passo / 2n) / passo) * 10n ** BigInt(SCALA - 2)
+  return neg ? -r : r
+}
+
 /** Formatta con almeno `min` e al massimo `max` cifre decimali (punto come separatore). */
 export function formatta(v: Dec, min = 2, max = min): string {
   const neg = v < 0n

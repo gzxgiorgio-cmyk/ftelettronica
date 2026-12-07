@@ -1,6 +1,6 @@
 // Calcolo di totali, riepiloghi IVA, ritenuta d'acconto e bollo.
 import { CodiceIva, IMPORTO_BOLLO, SOGLIA_BOLLO, riferimentoNormativo, trovaCodiceIva } from './codiciIva'
-import { Dec, dec, percentuale, somma, totaleRiga } from './decimali'
+import { Dec, dec, percentuale, somma, totaleRiga, totaleRigaScontata } from './decimali'
 import { Cedente, Cliente, Fattura, Riga } from './tipi'
 
 export interface RigaCalcolata {
@@ -9,7 +9,17 @@ export interface RigaCalcolata {
   codice: CodiceIva
   quantita?: Dec
   prezzoUnitario: Dec
+  sconto?: Dec
   prezzoTotale: Dec
+  ritenuta: boolean
+}
+
+export interface Cassa {
+  tipo: string
+  aliquota: Dec
+  imponibile: Dec
+  importo: Dec
+  codice: CodiceIva
   ritenuta: boolean
 }
 
@@ -37,6 +47,7 @@ export interface Calcolo {
   imposta: Dec
   /** ImportoTotaleDocumento: imponibile + IVA (la ritenuta non si sottrae). */
   totale: Dec
+  cassa?: Cassa
   ritenuta?: Ritenuta
   bollo: boolean
   /** Perché il bollo è (o non è) applicato, da mostrare all'utente. */
@@ -88,26 +99,47 @@ export function calcolaFattura(cedente: Cedente, cliente: Cliente, fattura: Fatt
     ]
   }
 
+  // --- Cassa previdenziale / rivalsa INPS: calcolata su tutte le righe tranne le spese escluse (N1) ---
+  let cassa: Cassa | undefined
+  if (cedente.cassa && fattura.cassa !== false) {
+    const base = somma(...righe.filter((r) => r.codice.natura !== 'N1').map((r) => r.prezzoTotale))
+    if (base !== 0n) {
+      const codiceCassa = cedente.cassa.codiceIva
+        ? trovaCodiceIva(cedente.cassa.codiceIva)
+        : (righe.find((r) => r.codice.natura !== 'N1')?.codice ?? trovaCodiceIva('22-ORD'))
+      const aliquota = dec(cedente.cassa.aliquota)
+      cassa = {
+        tipo: cedente.cassa.tipo,
+        aliquota,
+        imponibile: base,
+        importo: percentuale(base, aliquota),
+        codice: codiceCassa,
+        ritenuta: !!cedente.cassa.soggettoRitenuta,
+      }
+    }
+  }
+
   // --- Riepiloghi per (aliquota, natura) ---
   const gruppi = new Map<string, Riepilogo>()
-  for (const r of righe) {
-    const chiave = `${r.codice.aliquota}|${r.codice.natura ?? ''}`
+  const aggiungiAlRiepilogo = (codice: CodiceIva, importo: Dec) => {
+    const chiave = `${codice.aliquota}|${codice.natura ?? ''}`
     let g = gruppi.get(chiave)
     if (!g) {
-      const rif =
-        fattura.riferimentiNormativi?.[r.codice.codice]?.trim() || riferimentoNormativo(r.codice, fattura.data)
+      const rif = fattura.riferimentiNormativi?.[codice.codice]?.trim() || riferimentoNormativo(codice, fattura.data)
       g = {
-        aliquota: r.codice.aliquota,
-        natura: r.codice.natura,
+        aliquota: codice.aliquota,
+        natura: codice.natura,
         imponibile: 0n,
         imposta: 0n,
-        esigibilita: r.codice.natura ? undefined : 'I',
-        riferimentoNormativo: r.codice.natura ? rif : undefined,
+        esigibilita: codice.natura ? undefined : 'I',
+        riferimentoNormativo: codice.natura ? rif : undefined,
       }
       gruppi.set(chiave, g)
     }
-    g.imponibile += r.prezzoTotale
+    g.imponibile += importo
   }
+  for (const r of righe) aggiungiAlRiepilogo(r.codice, r.prezzoTotale)
+  if (cassa) aggiungiAlRiepilogo(cassa.codice, cassa.importo)
   const riepiloghi = [...gruppi.values()]
   for (const g of riepiloghi) g.imposta = percentuale(g.imponibile, dec(g.aliquota))
 
@@ -118,7 +150,8 @@ export function calcolaFattura(cedente: Cedente, cliente: Cliente, fattura: Fatt
   // --- Ritenuta d'acconto ---
   let ritenuta: Ritenuta | undefined
   if (cliente.sostitutoImposta && cedente.ritenuta) {
-    const base = somma(...righe.filter((r) => r.ritenuta).map((r) => r.prezzoTotale))
+    const base =
+      somma(...righe.filter((r) => r.ritenuta).map((r) => r.prezzoTotale)) + (cassa?.ritenuta ? cassa.importo : 0n)
     if (base !== 0n) {
       const aliquota = dec(cedente.ritenuta.aliquota)
       ritenuta = {
@@ -131,7 +164,10 @@ export function calcolaFattura(cedente: Cedente, cliente: Cliente, fattura: Fatt
     }
   }
   // Con la ritenuta, la riga deve riportare Ritenuta=SI solo se la ritenuta esiste davvero.
-  if (!ritenuta) righe = righe.map((r) => ({ ...r, ritenuta: false }))
+  if (!ritenuta) {
+    righe = righe.map((r) => ({ ...r, ritenuta: false }))
+    if (cassa) cassa.ritenuta = false
+  }
 
   return {
     righe,
@@ -139,6 +175,7 @@ export function calcolaFattura(cedente: Cedente, cliente: Cliente, fattura: Fatt
     imponibile,
     imposta,
     totale,
+    cassa,
     ritenuta,
     bollo,
     motivoBollo,
@@ -150,13 +187,16 @@ function calcolaRiga(riga: Riga, numero: number): RigaCalcolata {
   const codice = trovaCodiceIva(riga.codiceIva)
   const quantita = riga.quantita?.trim() ? dec(riga.quantita) : undefined
   const prezzoUnitario = dec(riga.prezzoUnitario)
+  const sconto = riga.sconto?.trim() ? dec(riga.sconto) : undefined
+  if (sconto !== undefined && (sconto < 0n || sconto > dec(100))) throw new Error('Lo sconto deve essere tra 0 e 100%.')
   return {
     numero,
     riga,
     codice,
     quantita,
     prezzoUnitario,
-    prezzoTotale: totaleRiga(quantita ?? dec(1), prezzoUnitario),
+    sconto: sconto || undefined,
+    prezzoTotale: sconto ? totaleRigaScontata(quantita ?? dec(1), prezzoUnitario, sconto) : totaleRiga(quantita ?? dec(1), prezzoUnitario),
     ritenuta: riga.ritenuta ?? codice.codice !== '00-ESCL',
   }
 }

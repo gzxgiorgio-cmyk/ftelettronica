@@ -62,3 +62,28 @@ export const CAUSALI_RITENUTA: [string, string][] = [
   ['R', 'R - Agente plurimandatario'],
   ['V', 'V - Vendita a domicilio'],
 ]
+
+export const TIPI_CASSA: [string, string][] = [
+  ['TC22', 'Rivalsa INPS (gestione separata)'],
+  ['TC01', 'Avvocati e procuratori legali'],
+  ['TC02', 'Dottori commercialisti'],
+  ['TC03', 'Geometri'],
+  ['TC04', 'Ingegneri e architetti (Inarcassa)'],
+  ['TC05', 'Notariato'],
+  ['TC06', 'Ragionieri e periti commerciali'],
+  ['TC07', 'ENASARCO'],
+  ['TC08', 'ENPACL (consulenti del lavoro)'],
+  ['TC09', 'ENPAM (medici)'],
+  ['TC10', 'ENPAF (farmacisti)'],
+  ['TC11', 'ENPAV (veterinari)'],
+  ['TC12', 'ENPAIA (agricoltura)'],
+  ['TC13', 'Spedizionieri e agenzie marittime'],
+  ['TC14', 'INPGI (giornalisti)'],
+  ['TC15', 'ONAOSI'],
+  ['TC16', 'CASAGIT'],
+  ['TC17', 'EPPI (periti industriali)'],
+  ['TC18', 'EPAP (pluricategoriale)'],
+  ['TC19', 'ENPAB (biologi)'],
+  ['TC20', 'ENPAPI (infermieri)'],
+  ['TC21', 'ENPAP (psicologi)'],
+]

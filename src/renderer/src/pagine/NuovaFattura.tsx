@@ -1,16 +1,17 @@
 import { useMemo, useState } from 'react'
-import { FatturaArchiviata, nuovoId, prossimoNumero, prossimoProgressivo } from '../../../core/archivio'
+import { FatturaArchiviata, numeroGiaUsato, nuovoId, prossimoNumero, prossimoProgressivo } from '../../../core/archivio'
 import { Calcolo, calcolaFattura } from '../../../core/calcoli'
 import { CODICI_IVA, riferimentoNormativo, trovaCodiceIva } from '../../../core/codiciIva'
 import { Problema, controllaFattura } from '../../../core/controlli'
 import { euro, formatta } from '../../../core/decimali'
-import { CONDIZIONI_PAGAMENTO, MODALITA_PAGAMENTO, TIPI_DOCUMENTO } from '../../../core/elenchi'
+import { CONDIZIONI_PAGAMENTO, MODALITA_PAGAMENTO, TIPI_CASSA, TIPI_DOCUMENTO } from '../../../core/elenchi'
 import { generaFattura } from '../../../core/generaXml'
+import { copiaCortesia } from '../../../core/copiaCortesia'
 import { scadenzaIniziale } from '../../../core/scadenze'
-import { Fattura, Riga } from '../../../core/tipi'
+import { DatiFattura, Fattura, Riga } from '../../../core/tipi'
 import type { ErroreValidazione } from '../../../core/validazione'
 import { aggiungiGiorni, dataIt, nomeCliente, oggi, useArchivio } from '../archivio'
-import { Riquadro, Scelta, Testo } from '../campi'
+import { Riquadro, Scelta, Spunta, Testo } from '../campi'
 
 function fatturaVuota(numero: string): Fattura {
   const d = oggi()
@@ -28,12 +29,12 @@ function fatturaVuota(numero: string): Fattura {
 type Esito =
   | { tipo: 'problemi'; problemi: Problema[] }
   | { tipo: 'schema'; errori: ErroreValidazione[] }
-  | { tipo: 'ok'; nomeFile: string; percorso: string | null }
+  | { tipo: 'ok'; nomeFile: string; percorso: string | null; dati: DatiFattura; calcolo: Calcolo }
 
 export function PaginaNuovaFattura() {
-  const { archivio, aggiorna, vai } = useArchivio()
-  const [clienteId, setClienteId] = useState('')
-  const [f, setF] = useState<Fattura>(() => fatturaVuota(prossimoNumero(archivio, oggi())))
+  const { archivio, aggiorna, vai, bozza, apriBozza } = useArchivio()
+  const [clienteId, setClienteId] = useState(bozza?.clienteId ?? '')
+  const [f, setF] = useState<Fattura>(() => bozza?.fattura ?? fatturaVuota(prossimoNumero(archivio, oggi())))
   const [esito, setEsito] = useState<Esito | null>(null)
   const [lavoro, setLavoro] = useState(false)
 
@@ -62,7 +63,8 @@ export function PaginaNuovaFattura() {
     setF({ ...f, [k]: v })
     setEsito(null)
   }
-  const setPag = (k: keyof NonNullable<Fattura['pagamento']>) => (v: string) => set('pagamento')({ ...f.pagamento!, [k]: v })
+  const setPag = (k: keyof NonNullable<Fattura['pagamento']>) => (v: string) =>
+    set('pagamento')({ condizioni: 'TP02', modalita: 'MP05', ...f.pagamento, [k]: v })
   const setRiga = (i: number, r: Partial<Riga>) => set('righe')(f.righe.map((x, j) => (j === i ? { ...x, ...r } : x)))
 
   const codiceDefault = () => cliente?.codiceIvaPredefinito || (cedente.regimeFiscale === 'RF19' ? '00-FORF' : '22-ORD')
@@ -89,9 +91,9 @@ export function PaginaNuovaFattura() {
     if (c)
       setF({
         ...f,
-        pagamento: {
-          ...f.pagamento!,
-          modalita: c.modalitaPagamento || f.pagamento!.modalita,
+        pagamento: f.pagamento && {
+          ...f.pagamento,
+          modalita: c.modalitaPagamento || f.pagamento.modalita,
           scadenza: aggiungiGiorni(f.data, c.giorniPagamento ?? 30),
         },
         righe: c.codiceIvaPredefinito ? f.righe.map((r) => ({ ...r, codiceIva: c.codiceIvaPredefinito! })) : f.righe,
@@ -106,6 +108,8 @@ export function PaginaNuovaFattura() {
       const progressivoInvio = prossimoProgressivo(archivio)
       const dati = { cedente, cliente, fattura: f, progressivoInvio }
       const problemi = controllaFattura(dati)
+      if (numeroGiaUsato(archivio, f.numero, f.data, f.sezionale))
+        problemi.push({ livello: 'errore', campo: 'fattura.numero', messaggio: `Il numero ${f.numero} è già stato usato nel ${f.data.slice(0, 4)} in questo registro.` })
       if (problemi.some((p) => p.livello === 'errore')) {
         setEsito({ tipo: 'problemi', problemi })
         return
@@ -124,14 +128,15 @@ export function PaginaNuovaFattura() {
         creataIl: new Date().toISOString(),
         totale: formatta(r.calcolo.totale),
         netto: formatta(r.calcolo.netto),
-        scadenze: r.calcolo.netto > 0n ? [scadenzaIniziale(r.calcolo.netto, f.pagamento?.scadenza || f.data)] : [],
+        scadenze: r.calcolo.netto > 0n && f.tipoDocumento !== 'TD04' ? [scadenzaIniziale(r.calcolo.netto, f.pagamento?.scadenza || f.data)] : [],
       }
       const nuovoArchivio = { ...archivio, fatture: [...archivio.fatture, archiviata], ultimoProgressivo: archivio.ultimoProgressivo + 1 }
       await aggiorna(nuovoArchivio)
       const percorso = await window.api.salvaXml(r.nomeFile, r.xml)
-      setEsito({ tipo: 'ok', nomeFile: r.nomeFile, percorso })
+      setEsito({ tipo: 'ok', nomeFile: r.nomeFile, percorso, dati, calcolo: r.calcolo })
       setF(fatturaVuota(prossimoNumero(nuovoArchivio, oggi())))
       setClienteId('')
+      apriBozza(null)
     } finally {
       setLavoro(false)
     }
@@ -149,15 +154,48 @@ export function PaginaNuovaFattura() {
           Fattura creata e valida ✓ File <code>{esito.nomeFile}</code>
           {esito.percorso ? ` salvato in ${esito.percorso}.` : ' archiviata (salvataggio file annullato: puoi rifarlo da “Fatture emesse”).'}
           {' '}Ora puoi caricarla sul portale “Fatture e Corrispettivi” o inviarla con il tuo intermediario.
+          <div className="barra-azioni">
+            <button onClick={() => window.api.salvaPdf(copiaCortesia(esito.dati, esito.calcolo), esito.nomeFile.replace(/\.xml$/, '') + '.pdf')}>
+              Salva copia di cortesia PDF
+            </button>
+          </div>
         </div>
       )}
 
       <Riquadro titolo="Documento">
         <Scelta etichetta="Cliente" valore={clienteId} cambia={scegliCliente} opzioni={clienti.map((c) => [c.id, nomeCliente(c)])} vuota="Scegli un cliente…" largo soloEtichetta />
         <Scelta etichetta="Tipo documento" valore={f.tipoDocumento} cambia={set('tipoDocumento')} opzioni={TIPI_DOCUMENTO} />
+        {(archivio.sezionali?.length ?? 0) > 0 && (
+          <Scelta
+            etichetta="Registro"
+            valore={f.sezionale ?? ''}
+            cambia={(v) => {
+              setF({ ...f, sezionale: v || undefined, numero: prossimoNumero(archivio, f.data, v) })
+              setEsito(null)
+            }}
+            opzioni={[['', 'Principale'], ...archivio.sezionali!.map((x): [string, string] => [x.codice, `${x.codice} – ${x.descrizione}`])]}
+            soloEtichetta
+          />
+        )}
         <Testo etichetta="Numero" valore={f.numero} cambia={set('numero')} max={20} />
-        <Testo etichetta="Data" tipo="date" valore={f.data} cambia={set('data')} />
+        <Testo
+          etichetta="Data"
+          tipo="date"
+          valore={f.data}
+          cambia={(v) => {
+            // Cambiando anno, il numero proposto riparte dalla numerazione di quell'anno.
+            const numero = v.slice(0, 4) !== f.data.slice(0, 4) && f.numero === prossimoNumero(archivio, f.data, f.sezionale) ? prossimoNumero(archivio, v, f.sezionale) : f.numero
+            setF({ ...f, data: v, numero })
+            setEsito(null)
+          }}
+        />
         <Testo etichetta="Causale" valore={f.causale} cambia={set('causale')} largo segnaposto="Facoltativa" />
+        {(f.tipoDocumento === 'TD04' || f.tipoDocumento === 'TD05') && (
+          <>
+            <Testo etichetta="Fattura di riferimento (numero)" valore={f.collegata?.numero} cambia={(v) => set('collegata')({ data: '', ...f.collegata, numero: v })} />
+            <Testo etichetta="Data fattura di riferimento" tipo="date" valore={f.collegata?.data} cambia={(v) => set('collegata')({ numero: '', ...f.collegata, data: v })} />
+          </>
+        )}
         {archivio.clienti.length === 0 && (
           <p className="nota largo">Non hai ancora clienti. <button onClick={() => vai('clienti')}>Aggiungi un cliente</button></p>
         )}
@@ -184,7 +222,7 @@ export function PaginaNuovaFattura() {
           <table className="tabella righe">
             <thead>
               <tr>
-                <th>Descrizione</th><th>Q.tà</th><th>U.M.</th><th>Prezzo €</th><th>Codice IVA</th>
+                <th>Descrizione</th><th>Q.tà</th><th>U.M.</th><th>Prezzo €</th><th>Sconto %</th><th>Codice IVA</th>
                 {ritenutaPossibile && <th title="Soggetta a ritenuta">Rit.</th>}
                 <th className="num">Totale</th><th />
               </tr>
@@ -196,6 +234,7 @@ export function PaginaNuovaFattura() {
                   <td className="stretto"><input value={r.quantita ?? ''} onChange={(e) => setRiga(i, { quantita: e.target.value })} /></td>
                   <td className="stretto"><input value={r.unitaMisura ?? ''} onChange={(e) => setRiga(i, { unitaMisura: e.target.value })} /></td>
                   <td className="medio"><input value={r.prezzoUnitario} onChange={(e) => setRiga(i, { prezzoUnitario: e.target.value })} /></td>
+                  <td className="stretto"><input value={r.sconto ?? ''} onChange={(e) => setRiga(i, { sconto: e.target.value })} /></td>
                   <td className="medio">
                     <select value={r.codiceIva} onChange={(e) => setRiga(i, { codiceIva: e.target.value })} title={trovaCodiceIva(r.codiceIva).descrizione}>
                       {opzioniIva.map(([v]) => <option key={v} value={v}>{v}</option>)}
@@ -219,6 +258,20 @@ export function PaginaNuovaFattura() {
         <Testo etichetta="Scadenza" tipo="date" valore={f.pagamento?.scadenza} cambia={setPag('scadenza')} />
         {f.pagamento?.modalita === 'MP05' && (
           <Testo etichetta="IBAN" valore={f.pagamento?.iban ?? cedente.iban} cambia={setPag('iban')} maiuscolo largo />
+        )}
+        {cedente.cassa && (
+          <Spunta
+            etichetta={`Applica ${TIPI_CASSA.find(([k]) => k === cedente.cassa!.tipo)?.[1] ?? cedente.cassa.tipo} ${Number(cedente.cassa.aliquota)}%`}
+            valore={f.cassa !== false}
+            cambia={(v) => set('cassa')(v)}
+          />
+        )}
+        {cedente.cassa && (
+          <Spunta
+            etichetta={`Applica ${TIPI_CASSA.find(([k]) => k === cedente.cassa!.tipo)?.[1] ?? cedente.cassa.tipo} ${Number(cedente.cassa.aliquota)}%`}
+            valore={f.cassa !== false}
+            cambia={(v) => set('cassa')(v)}
+          />
         )}
         <Scelta
           etichetta="Bollo da 2 €"
@@ -262,6 +315,9 @@ export function PaginaNuovaFattura() {
                   <td className="num">{euro(g.imposta)}</td>
                 </tr>
               ))}
+              {calcolo.cassa && (
+                <tr><td>Contributo {calcolo.cassa.tipo} {Number(formatta(calcolo.cassa.aliquota))}% su {euro(calcolo.cassa.imponibile)}</td><td className="num">{euro(calcolo.cassa.importo)}</td></tr>
+              )}
               <tr><td>Imponibile</td><td className="num">{euro(calcolo.imponibile)}</td></tr>
               <tr><td>IVA</td><td className="num">{euro(calcolo.imposta)}</td></tr>
               <tr className="forte"><td>Totale documento</td><td className="num">€ {euro(calcolo.totale)}</td></tr>

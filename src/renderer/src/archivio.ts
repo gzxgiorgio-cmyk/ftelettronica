@@ -1,11 +1,20 @@
 import { createContext, useContext } from 'react'
 import type { Archivio } from '../../core/archivio'
+import type { Fattura } from '../../core/tipi'
 import type { Pagina } from './App'
+
+/** Fattura precompilata da aprire in "Nuova fattura" (duplicato o nota di credito). */
+export interface Bozza {
+  clienteId?: string
+  fattura: Fattura
+}
 
 interface Ctx {
   archivio: Archivio
   aggiorna: (a: Archivio) => Promise<void>
   vai: (p: Pagina) => void
+  bozza: Bozza | null
+  apriBozza: (b: Bozza | null) => void
 }
 
 export const ArchivioContext = createContext<Ctx>(null as unknown as Ctx)

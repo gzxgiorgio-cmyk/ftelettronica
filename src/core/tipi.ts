@@ -29,6 +29,18 @@ export interface Cedente extends Anagrafica {
   ritenuta?: ImpostazioniRitenuta
   /** Se true, l'app aggiunge una riga "Rimborso imposta di bollo" da 2 euro (esclusa IVA art. 15). */
   addebitaBollo?: boolean
+  /** Cassa previdenziale o rivalsa INPS addebitata in fattura. */
+  cassa?: ImpostazioniCassa
+}
+
+export interface ImpostazioniCassa {
+  /** TC22 = INPS (rivalsa 4% gestione separata), TC04 = Inarcassa, TC01 = avvocati, ... */
+  tipo: string
+  aliquota: string // es. "4.00"
+  /** Codice IVA del contributo. Se assente si usa quello delle righe (il primo trovato). */
+  codiceIva?: string
+  /** Il contributo entra nella base della ritenuta d'acconto (vero per la rivalsa INPS 4%). */
+  soggettoRitenuta?: boolean
 }
 
 export interface ImpostazioniRitenuta {
@@ -79,6 +91,8 @@ export interface Riga {
   codiceIva: string
   /** Soggetta a ritenuta d'acconto. Se assente vale true, tranne per le spese escluse (00-ESCL). */
   ritenuta?: boolean
+  /** Sconto in percentuale sulla riga, es. "10". */
+  sconto?: string
 }
 
 export interface Pagamento {
@@ -101,6 +115,15 @@ export interface Fattura {
    */
   bollo?: 'auto' | 'si' | 'no'
   pagamento?: Pagamento
+  /** Applica la cassa previdenziale impostata nei dati del cedente (predefinito: sì). */
+  cassa?: boolean
+  /**
+   * Registro (sezionale) di numerazione. Vuoto = registro principale, che numera insieme
+   * fatture, note di credito e note di debito con un'unica sequenza annuale.
+   */
+  sezionale?: string
+  /** Fattura a cui si riferisce (per le note di credito o di debito). */
+  collegata?: { numero: string; data: string }
   /** Testo libero per sovrascrivere il riferimento normativo proposto dalla tabella codici IVA. */
   riferimentiNormativi?: Record<string, string>
 }

@@ -160,3 +160,57 @@ describe('validazione', () => {
     expect((await valida(r.xml)).valida).toBe(true)
   })
 })
+
+describe('cassa previdenziale, sconti e note di credito', () => {
+  it('forfetario con rivalsa INPS 4% soggetta a ritenuta', async () => {
+    const d = base(
+      { righe: [{ descrizione: 'Consulenza', prezzoUnitario: '1000', codiceIva: '00-FORF' }] },
+      { regimeFiscale: 'RF19', cassa: { tipo: 'TC22', aliquota: '4.00', soggettoRitenuta: true } },
+    )
+    const r = generaFattura(d)
+    expect(formatta(r.calcolo.cassa!.importo)).toBe('40.00')
+    expect(r.calcolo.cassa!.codice.codice).toBe('00-FORF')
+    expect(formatta(r.calcolo.ritenuta!.imponibile)).toBe('1040.00')
+    expect(formatta(r.calcolo.totale)).toBe('1040.00')
+    expect(r.calcolo.bollo).toBe(true)
+    expect(r.xml).toContain('<TipoCassa>TC22</TipoCassa>')
+    expect((await valida(r.xml)).valida).toBe(true)
+  })
+
+  it('Inarcassa 4% con IVA 22%, non soggetta a ritenuta', async () => {
+    const d = base({}, { cassa: { tipo: 'TC04', aliquota: '4.00', soggettoRitenuta: false } })
+    const r = generaFattura(d)
+    // 1000 + 40 cassa = 1040 imponibile, IVA 228.80
+    expect(formatta(r.calcolo.imponibile)).toBe('1040.00')
+    expect(formatta(r.calcolo.imposta)).toBe('228.80')
+    expect(formatta(r.calcolo.ritenuta!.importo)).toBe('200.00')
+    expect(formatta(r.calcolo.netto)).toBe('1068.80')
+    expect((await valida(r.xml)).valida).toBe(true)
+  })
+
+  it('sconto percentuale sulla riga', async () => {
+    const r = generaFattura(base({ righe: [{ descrizione: 'X', quantita: '3', prezzoUnitario: '33.33', sconto: '10', codiceIva: '22-ORD' }] }))
+    expect(formatta(r.calcolo.righe[0].prezzoTotale)).toBe('89.99') // 99.99 * 0.9 = 89.991
+    expect(r.xml).toContain('<Percentuale>10.00</Percentuale>')
+    expect((await valida(r.xml)).valida).toBe(true)
+  })
+
+  it('nota di credito collegata alla fattura', async () => {
+    const r = generaFattura(base({ tipoDocumento: 'TD04', collegata: { numero: '1/2026', data: '2026-11-30' } }))
+    expect(r.xml).toContain('<IdDocumento>1/2026</IdDocumento>')
+    expect((await valida(r.xml)).valida).toBe(true)
+  })
+})
+
+describe('copia di cortesia', () => {
+  it('contiene dati, totali e avviso di non validità fiscale', async () => {
+    const { copiaCortesia } = await import('../src/core/copiaCortesia')
+    const d = base({ righe: [{ descrizione: 'Consulenza <web>', quantita: '2', prezzoUnitario: '100', sconto: '10', codiceIva: '22-ORD' }] })
+    const r = generaFattura(d)
+    const html = copiaCortesia(d, r.calcolo)
+    expect(html).toContain('Consulenza &lt;web&gt;')
+    expect(html).toContain('219,60') // 180 + 22% IVA
+    expect(html).toContain('Ritenuta')
+    expect(html).toContain('priva di valore fiscale')
+  })
+})

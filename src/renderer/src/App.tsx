@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Archivio } from '../../core/archivio'
-import { ArchivioContext } from './archivio'
+import { ArchivioContext, Bozza } from './archivio'
 import { PaginaArticoli } from './pagine/Articoli'
 import { PaginaClienti } from './pagine/Clienti'
 import { PaginaCodiciIva } from './pagine/CodiciIva'
@@ -25,6 +25,8 @@ export type Pagina = keyof typeof PAGINE
 export function App() {
   const [archivio, setArchivio] = useState<Archivio | null>(null)
   const [pagina, setPagina] = useState<Pagina>('nuova')
+  const [bozza, setBozza] = useState<Bozza | null>(null)
+  const [nBozza, setNBozza] = useState(0)
 
   useEffect(() => {
     window.api.carica().then((a) => {
@@ -41,7 +43,7 @@ export function App() {
   }
 
   return (
-    <ArchivioContext.Provider value={{ archivio, aggiorna, vai: setPagina }}>
+    <ArchivioContext.Provider value={{ archivio, aggiorna, vai: setPagina, bozza, apriBozza: (b) => { setBozza(b); if (b) { setNBozza((n) => n + 1); setPagina('nuova') } } }}>
       <div className="app">
         <nav className="menu">
           <div className="logo">FT Elettronica</div>
@@ -52,7 +54,7 @@ export function App() {
           ))}
         </nav>
         <main className="contenuto">
-          {pagina === 'nuova' && <PaginaNuovaFattura />}
+          {pagina === 'nuova' && <PaginaNuovaFattura key={nBozza} />}
           {pagina === 'fatture' && <PaginaFatture />}
           {pagina === 'importa' && <PaginaImporta />}
           {pagina === 'scadenze' && <PaginaScadenze />}

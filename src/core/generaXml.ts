@@ -96,9 +96,27 @@ export function generaFattura(dati: DatiFattura): Risultato {
     x.el('ImportoBollo', IMPORTO_BOLLO)
     x.chiudi('DatiBollo')
   }
+  if (calcolo.cassa) {
+    const c = calcolo.cassa
+    x.apri('DatiCassaPrevidenziale')
+    x.el('TipoCassa', c.tipo)
+    x.el('AlCassa', formatta(c.aliquota))
+    x.el('ImportoContributoCassa', formatta(c.importo))
+    x.el('ImponibileCassa', formatta(c.imponibile))
+    x.el('AliquotaIVA', formatta(dec(c.codice.aliquota)))
+    if (c.ritenuta) x.el('Ritenuta', 'SI')
+    if (c.codice.natura) x.el('Natura', c.codice.natura)
+    x.chiudi('DatiCassaPrevidenziale')
+  }
   x.el('ImportoTotaleDocumento', formatta(calcolo.totale))
   for (const pezzo of spezza(fattura.causale ?? '', 200)) x.el('Causale', pezzo)
   x.chiudi('DatiGeneraliDocumento')
+  if (fattura.collegata?.numero) {
+    x.apri('DatiFattureCollegate')
+    x.el('IdDocumento', fattura.collegata.numero)
+    if (fattura.collegata.data) x.el('Data', fattura.collegata.data)
+    x.chiudi('DatiFattureCollegate')
+  }
   x.chiudi('DatiGenerali')
 
   x.apri('DatiBeniServizi')
@@ -109,6 +127,12 @@ export function generaFattura(dati: DatiFattura): Risultato {
     if (r.quantita !== undefined) x.el('Quantita', formatta(r.quantita, 2, 8))
     if (r.riga.unitaMisura) x.el('UnitaMisura', r.riga.unitaMisura)
     x.el('PrezzoUnitario', formatta(r.prezzoUnitario, 2, 8))
+    if (r.sconto) {
+      x.apri('ScontoMaggiorazione')
+      x.el('Tipo', 'SC')
+      x.el('Percentuale', formatta(r.sconto))
+      x.chiudi('ScontoMaggiorazione')
+    }
     x.el('PrezzoTotale', formatta(r.prezzoTotale))
     x.el('AliquotaIVA', formatta(dec(r.codice.aliquota)))
     if (r.ritenuta) x.el('Ritenuta', 'SI')
