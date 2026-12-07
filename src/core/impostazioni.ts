@@ -1,3 +1,4 @@
+import type { CampoAggiuntivo } from './campiAvanzati'
 // Impostazioni generali dell'app: parametri dei documenti, piano dei conti, pagamenti.
 // Tutto ha un valore predefinito, così un archivio vecchio o vuoto funziona senza configurazione.
 
@@ -193,6 +194,8 @@ export interface TipoDocumentoDitta {
   sezionale?: string
   /** Documento non fiscale: niente XML né numerazione fiscale (registro "PF"). */
   prefattura?: boolean
+  /** Campi avanzati proposti in ogni documento di questo tipo. */
+  campiAggiuntivi?: CampoAggiuntivo[]
 }
 
 const td = (id: string, descrizione: string, tdc: string, attivo: boolean, extra: Partial<TipoDocumentoDitta> = {}): TipoDocumentoDitta => ({

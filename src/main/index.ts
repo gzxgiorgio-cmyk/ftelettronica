@@ -65,6 +65,8 @@ ipcMain.handle('archivio:importa', async (e) => {
   return a
 })
 
+ipcMain.handle('xsd:testo', () => readFileSync(join(cartellaSchemi, 'Schema_VFPR12_v1.2.4.xsd'), 'utf8'))
+
 ipcMain.handle('xml:valida', (_e, xml: string) => validaXsd(xml, cartellaSchemi))
 
 ipcMain.handle('xml:apri', async (e) => {

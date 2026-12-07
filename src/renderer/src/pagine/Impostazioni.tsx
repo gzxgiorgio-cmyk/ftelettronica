@@ -16,6 +16,7 @@ import {
 import { nuovoId } from '../../../core/archivio'
 import { dataIt, impostazioniDi, oggi, useArchivio } from '../archivio'
 import { Riquadro, Scelta, Spunta, Testo } from '../campi'
+import { EditorCampiAvanzati, useSchema } from '../campiAvanzati'
 
 const SCHEDE = {
   parametri: 'Parametri documenti',
@@ -209,6 +210,8 @@ interface Sezione {
 }
 
 function TipiDocumento({ imp, cambia, sezionali }: Sezione & { sezionali: string[] }) {
+  const schema = useSchema()
+  const [conCampi, setConCampi] = useState<string | null>(null)
   const predefiniti = new Set(TIPI_DOCUMENTO_PREDEFINITI.map((t) => t.id))
   const set = (i: number, t: Partial<TipoDocumentoDitta>) =>
     cambia({
@@ -228,7 +231,7 @@ function TipiDocumento({ imp, cambia, sezionali }: Sezione & { sezionali: string
       </p>
       <table className="tabella compatta">
         <thead>
-          <tr><th>Attivo</th><th>Descrizione</th><th>Codice</th><th title="Proposto per primo">Prior.</th><th>Descrizione in stampa</th><th>Particolare</th><th>Registro</th><th /></tr>
+          <tr><th>Attivo</th><th>Descrizione</th><th>Codice</th><th title="Proposto per primo">Prior.</th><th>Descrizione in stampa</th><th>Particolare</th><th>Registro</th><th title="Campi avanzati predefiniti">Campi</th><th /></tr>
         </thead>
         <tbody>
           {imp.tipiDocumento.map((t, i) => (
@@ -261,6 +264,11 @@ function TipiDocumento({ imp, cambia, sezionali }: Sezione & { sezionali: string
                   </select>
                 )}
               </td>
+              <td>
+                <button className={t.campiAggiuntivi?.length ? 'con-campi' : ''} onClick={() => setConCampi(conCampi === t.id ? null : t.id)} title="Campi avanzati proposti in ogni documento di questo tipo">
+                  ⋯{t.campiAggiuntivi?.length ? ` ${t.campiAggiuntivi.length}` : ''}
+                </button>
+              </td>
               <td className="azioni">
                 {!predefiniti.has(t.id) && (
                   <button className="pericolo" onClick={() => cambia({ ...imp, tipiDocumento: imp.tipiDocumento.filter((_, j) => j !== i) })}>✕</button>
@@ -270,6 +278,16 @@ function TipiDocumento({ imp, cambia, sezionali }: Sezione & { sezionali: string
           ))}
         </tbody>
       </table>
+      {conCampi && (() => {
+        const i = imp.tipiDocumento.findIndex((t) => t.id === conCampi)
+        const t = imp.tipiDocumento[i]
+        return t ? (
+          <div className="riquadro" style={{ marginTop: 12 }}>
+            <strong>Campi avanzati predefiniti per “{t.descrizione}”</strong>
+            <EditorCampiAvanzati ambito="documento" schema={schema} campi={t.campiAggiuntivi} cambia={(c) => set(i, { campiAggiuntivi: c })} />
+          </div>
+        ) : null
+      })()}
       <p className="nota">I registri (sezionali) si creano in “I miei dati → Numerazione e sezionali”.</p>
     </section>
   )

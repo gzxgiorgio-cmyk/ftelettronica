@@ -122,3 +122,16 @@ tr.commento td { background: #f6f7f9; font-style: italic; }
 .incassi { border-collapse: collapse; width: auto; min-width: 60%; }
 .incassi th, .incassi td { padding: 3px 12px 3px 0; font-size: 12.5px; text-align: left; background: none; border: 0; }
 .incassi .num { text-align: right; }
+.campi-avanzati { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.campi-avanzati table { width: 100%; }
+.scelta-campo { width: 100%; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.scelta-campo > input { width: 100%; box-sizing: border-box; }
+.elenco-campi { width: 100%; max-height: 320px; overflow: auto; border: 1px solid var(--bordo); border-radius: 6px; background: #fff; }
+.elenco-campi .foglia { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; padding: 4px 8px; font-size: 13px; }
+.elenco-campi .foglia:hover { background: #eef3fb; }
+.elenco-campi .blocco { padding: 6px 8px 2px; font-size: 12.5px; font-weight: 600; color: var(--tenue); }
+.errore-campo { color: var(--errore); font-size: 11.5px; margin-top: 2px; }
+details.riquadro > summary { cursor: pointer; padding: 2px 0; }
+details.riquadro[open] > summary { margin-bottom: 10px; }
+button.con-campi { background: #eef3fb; border-color: #b9cff2; }
+.obbligatorio { color: var(--errore); font-size: 11px; }

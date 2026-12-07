@@ -6,6 +6,7 @@ import { Cliente } from '../../../core/tipi'
 import { impostazioniDi, nomeCliente, useArchivio } from '../archivio'
 import { Riquadro, Scelta, Spunta, Testo } from '../campi'
 import { CampiSede, sedeVuota } from './Sede'
+import { EditorCampiAvanzati, useSchema } from '../campiAvanzati'
 
 const nuovo = (): Cliente => ({ id: nuovoId(), idPaese: 'IT', codiceDestinatario: '0000000', sede: sedeVuota(), modalitaPagamento: 'MP05', giorniPagamento: 30 })
 const OPZIONI_IVA: [string, string][] = CODICI_IVA.map((c) => [c.codice, c.descrizione])
@@ -72,6 +73,7 @@ function ModuloCliente(p: { cliente: Cliente; salva: (c: Cliente) => void; annul
   const italiano = (c.idPaese || 'IT') === 'IT'
   const { archivio } = useArchivio()
   const imp = impostazioniDi(archivio)
+  const schema = useSchema()
   const pivaKo = italiano && c.partitaIva && !partitaIvaValida(c.partitaIva)
   const cfKo = italiano && c.codiceFiscale && !codiceFiscaleValido(c.codiceFiscale)
 
@@ -125,6 +127,10 @@ function ModuloCliente(p: { cliente: Cliente; salva: (c: Cliente) => void; annul
           soloEtichetta
         />
         <Testo etichetta="Note" valore={c.note} cambia={set('note')} largo />
+      </Riquadro>
+      <Riquadro titolo="Campi avanzati predefiniti">
+        <p className="nota pieno">Proposti in ogni nuova fattura a questo cliente (es. 1.4.1.3.4 Titolo, 2.1.2 ordine d'acquisto, 2.1.3 contratto con CIG/CUP). In fattura si possono cambiare.</p>
+        <EditorCampiAvanzati ambito="documento" schema={schema} campi={c.campiAggiuntivi} cambia={set('campiAggiuntivi')} />
       </Riquadro>
       <div className="barra-azioni">
         <button className="primario" onClick={() => p.salva(c)}>Salva cliente</button>
