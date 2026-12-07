@@ -39,3 +39,25 @@ describe('scadenze', () => {
     expect(voci[0].cliente).toBe('Acme S.r.l.')
   })
 })
+
+describe('report incassi', () => {
+  it('più incassi parziali in date diverse, con conto dalla modalità', async () => {
+    const { reportIncassi, reportIncassiCsv, registraIncasso, scadenzaIniziale, eliminaIncasso, residuo } = await import('../src/core/scadenze')
+    const { dec, formatta } = await import('../src/core/decimali')
+    const { base } = await import('./esempi')
+    let s = scadenzaIniziale(dec('1000'), '2026-11-30')
+    s = registraIncasso(s, '300', '2026-11-10', undefined, undefined, 'MP01')
+    s = registraIncasso(s, '500', '2026-12-05', 'acconto', '1901010003', 'MP05')
+    expect(formatta(residuo(s))).toBe('200.00')
+    const f = { id: 'f', dati: base(), nomeFile: '', xml: '', creataIl: '', totale: '1000', netto: '1000', scadenze: [s] }
+    const voci = reportIncassi([f], '2026-11-01', '2026-12-31', (mp) => (mp === 'MP01' ? '190303' : undefined))
+    expect(voci.map((v) => [v.data, formatta(v.importo), v.modalita, v.conto])).toEqual([
+      ['2026-11-10', '300.00', 'MP01', '190303'],
+      ['2026-12-05', '500.00', 'MP05', '1901010003'],
+    ])
+    expect(reportIncassi([f], '2026-12-01', '2026-12-31')).toHaveLength(1)
+    expect(reportIncassiCsv(voci)).toContain('05/12/2026;Acme S.r.l.;')
+    expect(formatta(residuo(eliminaIncasso(s, s.incassi[0].id)))).toBe('500.00')
+    expect(() => registraIncasso(s, '10', '')).toThrow()
+  })
+})

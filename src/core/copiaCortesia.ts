@@ -1,6 +1,7 @@
 // Copia di cortesia della fattura in HTML, pronta da stampare o salvare in PDF.
 // Non ha valore fiscale: la fattura vera è l'XML trasmesso allo SdI.
 import { Calcolo } from './calcoli'
+import type { VoceIncasso } from './scadenze'
 import { TIPI_CASSA, TIPI_DOCUMENTO, MODALITA_PAGAMENTO, REGIMI_FISCALI } from './elenchi'
 import { Dec, dec, euro, formatta, totaleRiga } from './decimali'
 import { Anagrafica, Cedente, Cliente, DatiFattura, Indirizzo, Riga } from './tipi'
@@ -31,12 +32,15 @@ function stile(colore: string) {
   @page { size: A4; margin: 16mm 14mm; }
   body { font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 10.5pt; color: #1d2330; margin: 0; }
   h1 { font-size: 18pt; margin: 0 0 2mm; color: ${colore}; }
-  .testa { display: flex; justify-content: space-between; gap: 8mm; margin-bottom: 8mm; }
+  .testa { display: flex; justify-content: space-between; gap: 8mm; margin-bottom: 6mm; }
   .box { border: 1px solid #d5dae1; border-radius: 2mm; padding: 3mm 4mm; flex: 1; line-height: 1.45; }
   .box h3 { margin: 0 0 1.5mm; font-size: 8pt; text-transform: uppercase; letter-spacing: .05em; color: #6a7383; }
   .logo { max-width: 55mm; max-height: 22mm; display: block; margin-bottom: 2mm; }
-  .doc { text-align: right; }
-  .doc .num { font-size: 13pt; font-weight: 700; }
+  .estremi { display: flex; align-items: flex-end; gap: 10mm; border-top: 2px solid ${colore}; border-bottom: 1px solid #d5dae1; padding: 3mm 1mm; margin-bottom: 6mm; }
+  .estremi h1 { flex: 1; margin: 0; font-size: 16pt; }
+  .estremi div { line-height: 1.3; }
+  .estremi small { display: block; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .05em; color: #6a7383; }
+  .estremi strong { font-size: 12pt; }
   table { width: 100%; border-collapse: collapse; margin-bottom: 6mm; }
   th { text-align: left; font-size: 8pt; text-transform: uppercase; color: #6a7383; border-bottom: 1.5px solid ${colore}; padding: 1.5mm 2mm; }
   td { padding: 1.8mm 2mm; border-bottom: 1px solid #e6e9ee; vertical-align: top; }
@@ -59,13 +63,13 @@ function boxCedente(ced: Cedente, conLogo: boolean) {
     ? `<br><small>REA ${esc(ced.rea.ufficio)} ${esc(ced.rea.numero)}${ced.rea.capitaleSociale ? ` – Cap. soc. € ${esc(ced.rea.capitaleSociale)} i.v.` : ''}${ced.rea.socioUnico === 'SU' ? ' – Socio unico' : ''}${ced.rea.inLiquidazione ? ' – In liquidazione' : ''}</small>`
     : ''
   const contatti = [ced.telefono && 'Tel. ' + ced.telefono, ced.fax && 'Fax ' + ced.fax, ced.email, ced.sitoWeb].filter(Boolean).join(' · ')
-  return `<div class="box">${logo}<h3>Da</h3><strong>${esc(nome(ced))}</strong><br>${indirizzo(ced.sede)}<br>
+  return `<div class="box">${logo}<h3>Mittente</h3><strong>${esc(nome(ced))}</strong><br>${indirizzo(ced.sede)}<br>
     P.IVA ${esc(ced.idPaese)}${esc(ced.partitaIva)}${ced.codiceFiscale ? ` – C.F. ${esc(ced.codiceFiscale)}` : ''}${rea}
     <br><small>Regime: ${esc(etichetta(REGIMI_FISCALI, ced.regimeFiscale))}</small>
     ${contatti ? `<br><small>${esc(contatti)}</small>` : ''}</div>`
 }
 
-function boxCliente(cli: Cliente, titolo = 'Per') {
+function boxCliente(cli: Cliente, titolo = 'Destinatario') {
   return `<div class="box"><h3>${titolo}</h3><strong>${esc(nome(cli))}</strong><br>${indirizzo(cli.sede)}<br>
     ${cli.partitaIva ? `P.IVA ${esc(cli.idPaese || 'IT')}${esc(cli.partitaIva)}` : ''}${cli.partitaIva && cli.codiceFiscale ? ' – ' : ''}${cli.codiceFiscale ? `C.F. ${esc(cli.codiceFiscale)}` : ''}</div>`
 }
@@ -100,8 +104,12 @@ export function copiaCortesia(dati: DatiFattura, c: Calcolo, o: OpzioniCortesia 
 <div class="testa">
   ${boxCedente(ced, o.datiConLogo !== false)}
   ${boxCliente(cli)}
-  <div class="doc"><h1>${esc(tipo)}</h1><div class="num">n. ${esc(f.numero)}</div><div>del ${dataIt(f.data)}</div>
-    ${f.collegata?.numero ? `<div><small>rif. fattura ${esc(f.collegata.numero)}${f.collegata.data ? ' del ' + dataIt(f.collegata.data) : ''}</small></div>` : ''}</div>
+</div>
+<div class="estremi">
+  <h1>${esc(tipo)}</h1>
+  <div><small>Numero</small><strong>${esc(f.numero)}</strong></div>
+  <div><small>Data</small><strong>${dataIt(f.data)}</strong></div>
+  ${f.collegata?.numero ? `<div><small>Rif. fattura</small>${esc(f.collegata.numero)}${f.collegata.data ? ' del ' + dataIt(f.collegata.data) : ''}</div>` : ''}
 </div>
 ${f.causale ? `<p><strong>Causale:</strong> ${esc(f.causale)}</p>` : ''}
 <table>
@@ -167,7 +175,11 @@ export function stampaDdt(d: DatiStampaDdt, o: OpzioniCortesia & { conPrezzi?: b
 <div class="testa">
   ${boxCedente(d.cedente, o.datiConLogo !== false)}
   ${boxCliente(d.cliente, 'Destinatario')}
-  <div class="doc"><h1>Documento di trasporto</h1><div class="num">n. ${esc(d.numero)}</div><div>del ${dataIt(d.data)}</div><div><small>D.P.R. 472/1996</small></div></div>
+</div>
+<div class="estremi">
+  <h1>Documento di trasporto <span style="font-size:8pt;font-weight:400;color:#6a7383">D.P.R. 472/1996</span></h1>
+  <div><small>Numero</small><strong>${esc(d.numero)}</strong></div>
+  <div><small>Data</small><strong>${dataIt(d.data)}</strong></div>
 </div>
 ${d.destinazione ? `<p><strong>Luogo di destinazione:</strong> ${esc(d.destinazione)}</p>` : ''}
 <div class="trasporto">
@@ -177,5 +189,37 @@ ${d.destinazione ? `<p><strong>Luogo di destinazione:</strong> ${esc(d.destinazi
 <table><thead><tr><th>Codice</th><th>Descrizione</th><th>U.M.</th><th class="n">Quantità</th>${prezzi ? '<th class="n">Prezzo</th><th class="n">Importo</th>' : ''}</tr></thead><tbody>${righe}</tbody></table>
 ${d.note ? `<p><strong>Note:</strong> ${esc(d.note)}</p>` : ''}
 <div class="firme"><div>Firma conducente</div><div>Firma vettore</div><div>Firma destinatario</div></div>
+</body></html>`
+}
+
+/** Report degli incassi di un periodo, stampabile in PDF per la contabilità. */
+export function stampaReportIncassi(
+  ced: Cedente,
+  voci: VoceIncasso[],
+  da: string,
+  a: string,
+  descrizioneConto: (c?: string) => string,
+  o: { colore?: string } = {},
+): string {
+  const colore = o.colore || '#1d2330'
+  const totale = voci.reduce((s, v) => s + v.importo, 0n)
+  const perConto = new Map<string, Dec>()
+  for (const v of voci) perConto.set(v.conto ?? '', (perConto.get(v.conto ?? '') ?? 0n) + v.importo)
+  const righe = voci
+    .map(
+      (v) => `<tr><td>${dataIt(v.data)}</td><td>${esc(v.cliente)}</td><td>${esc(v.fattura)} del ${dataIt(v.dataFattura)}</td><td>${dataIt(v.scadenza)}</td>
+      <td>${esc(v.modalita)}</td><td>${esc(v.conto)}${v.conto ? ' – ' + esc(descrizioneConto(v.conto)) : ''}</td><td class="n">${euro(v.importo)}</td></tr>`,
+    )
+    .join('')
+  const conti = [...perConto]
+    .map(([c, t]) => `<tr><td>${c ? `${esc(c)} – ${esc(descrizioneConto(c))}` : 'Senza conto'}</td><td class="n">${euro(t)}</td></tr>`)
+    .join('')
+  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Incassi</title><style>${stile(colore)}
+  @page { size: A4 landscape; } td, th { font-size: 9pt; }</style></head><body>
+<div class="estremi"><h1>Incassi dal ${dataIt(da)} al ${dataIt(a)}</h1><div><small>Ditta</small><strong>${esc(nome(ced))}</strong></div></div>
+<table><thead><tr><th>Data incasso</th><th>Cliente</th><th>Fattura</th><th>Scadenza</th><th>Modalità</th><th>Conto</th><th class="n">Importo</th></tr></thead>
+<tbody>${righe}</tbody></table>
+<div class="sotto"><div><table><thead><tr><th>Totale per conto</th><th class="n">Importo</th></tr></thead><tbody>${conti}</tbody></table></div>
+<div><table class="totali"><tbody><tr class="forte"><td>Totale incassi (${voci.length})</td><td class="n">€ ${euro(totale)}</td></tr></tbody></table></div></div>
 </body></html>`
 }

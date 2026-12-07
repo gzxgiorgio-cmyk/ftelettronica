@@ -119,3 +119,6 @@ tr.commento td { background: #f6f7f9; font-style: italic; }
 .compatta input:not([type='checkbox']):not([type='radio']) { width: 100%; box-sizing: border-box; }
 .compatta select { max-width: 100%; }
 .scorre { overflow-x: auto; }
+.incassi { border-collapse: collapse; width: auto; min-width: 60%; }
+.incassi th, .incassi td { padding: 3px 12px 3px 0; font-size: 12.5px; text-align: left; background: none; border: 0; }
+.incassi .num { text-align: right; }

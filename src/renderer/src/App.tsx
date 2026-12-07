@@ -6,6 +6,7 @@ import { PaginaClienti } from './pagine/Clienti'
 import { PaginaCodiciIva } from './pagine/CodiciIva'
 import { PaginaDdt } from './pagine/Ddt'
 import { PaginaImpostazioni } from './pagine/Impostazioni'
+import { PaginaIncassi } from './pagine/Incassi'
 import { PaginaFatture } from './pagine/Fatture'
 import { PaginaImporta } from './pagine/Importa'
 import { PaginaMieiDati } from './pagine/MieiDati'
@@ -18,6 +19,7 @@ const PAGINE = {
   ddt: 'DDT',
   importa: 'Importa XML',
   scadenze: 'Scadenze',
+  incassi: 'Incassi',
   clienti: 'Clienti',
   articoli: 'Articoli',
   codici: 'Codici IVA',
@@ -62,6 +64,7 @@ export function App() {
           {pagina === 'fatture' && <PaginaFatture />}
           {pagina === 'importa' && <PaginaImporta />}
           {pagina === 'scadenze' && <PaginaScadenze />}
+          {pagina === 'incassi' && <PaginaIncassi />}
           {pagina === 'clienti' && <PaginaClienti />}
           {pagina === 'articoli' && <PaginaArticoli />}
           {pagina === 'codici' && <PaginaCodiciIva />}

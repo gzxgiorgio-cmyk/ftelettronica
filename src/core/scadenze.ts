@@ -29,18 +29,19 @@ export function scadenzaIniziale(netto: Dec, data: string): Scadenza {
 }
 
 /** Registra un incasso parziale. Se copre tutto il residuo, la scadenza risulta chiusa. */
-export function registraIncasso(s: Scadenza, importo: string, data: string, nota?: string, conto?: string): Scadenza {
+export function registraIncasso(s: Scadenza, importo: string, data: string, nota?: string, conto?: string, modalita?: string): Scadenza {
   const v = dec(importo)
   if (v <= 0n) throw new Error("L'importo incassato deve essere maggiore di zero.")
   if (v > residuo(s)) throw new Error(`L'importo supera il residuo di ${formatta(residuo(s))} euro.`)
-  const inc: Incasso = { id: nuovoId(), data, importo: formatta(v), nota, conto }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw new Error("Indica la data dell'incasso.")
+  const inc: Incasso = { id: nuovoId(), data, importo: formatta(v), nota, conto, modalita }
   return { ...s, incassi: [...s.incassi, inc] }
 }
 
 /** Chiusura totale con il flag: registra come incassato tutto il residuo. */
-export function chiudiPerIntero(s: Scadenza, data: string, conto?: string): Scadenza {
+export function chiudiPerIntero(s: Scadenza, data: string, conto?: string, modalita?: string): Scadenza {
   const r = residuo(s)
-  const conIncasso = r > 0n ? registraIncasso(s, formatta(r), data, 'Saldo', conto) : s
+  const conIncasso = r > 0n ? registraIncasso(s, formatta(r), data, 'Saldo', conto, modalita) : s
   return { ...conIncasso, chiusaManualmente: true }
 }
 
@@ -73,4 +74,68 @@ export function scadenzario(fatture: FatturaArchiviata[], oggi: string, soloAper
     }
   }
   return voci.sort((a, b) => a.scadenza.data.localeCompare(b.scadenza.data))
+}
+
+/** Toglie un incasso registrato per errore: la scadenza torna aperta per quella somma. */
+export function eliminaIncasso(s: Scadenza, idIncasso: string): Scadenza {
+  return { ...s, chiusaManualmente: false, incassi: s.incassi.filter((i) => i.id !== idIncasso) }
+}
+
+// ---- Report incassi per la contabilità ----
+
+export interface VoceIncasso {
+  data: string
+  cliente: string
+  partitaIva?: string
+  fattura: string
+  dataFattura: string
+  scadenza: string
+  importo: Dec
+  modalita?: string
+  conto?: string
+  nota?: string
+}
+
+/** Incassi registrati nel periodo, in ordine di data. Il conto mancante si prende dalla modalità. */
+export function reportIncassi(
+  fatture: FatturaArchiviata[],
+  da: string,
+  a: string,
+  contoModalita: (mp?: string) => string | undefined = () => undefined,
+): VoceIncasso[] {
+  const voci: VoceIncasso[] = []
+  for (const f of fatture) {
+    const c = f.dati.cliente
+    const nome = c.denominazione?.trim() || `${c.nome ?? ''} ${c.cognome ?? ''}`.trim()
+    for (const s of f.scadenze)
+      for (const i of s.incassi) {
+        if (i.data < da || i.data > a) continue
+        const modalita = i.modalita ?? f.dati.fattura.pagamento?.modalita
+        voci.push({
+          data: i.data,
+          cliente: nome,
+          partitaIva: c.partitaIva || c.codiceFiscale,
+          fattura: f.dati.fattura.numero,
+          dataFattura: f.dati.fattura.data,
+          scadenza: s.data,
+          importo: dec(i.importo),
+          modalita,
+          conto: i.conto ?? contoModalita(modalita),
+          nota: i.nota,
+        })
+      }
+  }
+  return voci.sort((x, y) => x.data.localeCompare(y.data) || x.fattura.localeCompare(y.fattura, 'it', { numeric: true }))
+}
+
+const dataIt = (d: string) => d.split('-').reverse().join('/')
+const csv = (v?: string) => (v && /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : (v ?? ''))
+
+export function reportIncassiCsv(voci: VoceIncasso[], descrizioneConto: (c?: string) => string = () => ''): string {
+  const righe = ['Data incasso;Cliente;P.IVA/C.F.;Fattura;Data fattura;Scadenza;Importo;Modalità;Conto;Descrizione conto;Nota']
+  for (const v of voci)
+    righe.push(
+      [dataIt(v.data), csv(v.cliente), v.partitaIva ?? '', csv(v.fattura), dataIt(v.dataFattura), dataIt(v.scadenza), formatta(v.importo).replace('.', ','), v.modalita ?? '', v.conto ?? '', csv(descrizioneConto(v.conto)), csv(v.nota)].join(';'),
+    )
+  return '\uFEFF' + righe.join('\r\n') + '\r\n'
 }

@@ -10,6 +10,8 @@ export interface Incasso {
   nota?: string
   /** Conto banca o cassa dell'incasso (contabilità). */
   conto?: string
+  /** Modalità con cui è arrivato il pagamento (MP01 contanti, MP05 bonifico…). */
+  modalita?: string
 }
 
 export interface Scadenza {
