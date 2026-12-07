@@ -3,7 +3,7 @@ import { nuovoId } from '../../../core/archivio'
 import { CODICI_IVA } from '../../../core/codiciIva'
 import { dec, euro } from '../../../core/decimali'
 import { Articolo } from '../../../core/tipi'
-import { useArchivio } from '../archivio'
+import { impostazioniDi, useArchivio } from '../archivio'
 import { Riquadro, Scelta, Spunta, Testo } from '../campi'
 
 const OPZIONI_IVA: [string, string][] = CODICI_IVA.map((c) => [c.codice, c.descrizione])
@@ -36,6 +36,15 @@ export function PaginaArticoli() {
           <Testo etichetta="Unità di misura" valore={a.unitaMisura} cambia={set('unitaMisura')} segnaposto="ore, pz, kg…" />
           <Testo etichetta="Prezzo unitario (€)" valore={a.prezzo} cambia={set('prezzo')} segnaposto="0.00" />
           <Scelta etichetta="Codice IVA" valore={a.codiceIva} cambia={set('codiceIva')} opzioni={OPZIONI_IVA} largo />
+          <Scelta
+            etichetta="Conto ricavi (prima nota)"
+            valore={a.contoRicavo}
+            cambia={(v) => set('contoRicavo')(v || undefined)}
+            opzioni={impostazioniDi(archivio).pianoConti.filter((x) => x.attivo && x.tipo === 'Economico').map((x) => [x.codice, `${x.codice} – ${x.descrizione}`])}
+            vuota="Quello predefinito"
+            soloEtichetta
+            largo
+          />
           <Spunta etichetta="Soggetto a ritenuta d'acconto" valore={a.soggettoRitenuta} cambia={set('soggettoRitenuta')} />
         </Riquadro>
         <div className="barra-azioni">

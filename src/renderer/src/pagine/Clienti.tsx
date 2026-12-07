@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { nuovoId } from '../../../core/archivio'
 import { CODICI_IVA } from '../../../core/codiciIva'
 import { codiceFiscaleValido, partitaIvaValida } from '../../../core/controlli'
-import { MODALITA_PAGAMENTO } from '../../../core/elenchi'
 import { Cliente } from '../../../core/tipi'
-import { nomeCliente, useArchivio } from '../archivio'
+import { impostazioniDi, nomeCliente, useArchivio } from '../archivio'
 import { Riquadro, Scelta, Spunta, Testo } from '../campi'
 import { CampiSede, sedeVuota } from './Sede'
 
@@ -71,6 +70,8 @@ function ModuloCliente(p: { cliente: Cliente; salva: (c: Cliente) => void; annul
   const [c, setC] = useState<Cliente>(p.cliente)
   const set = <K extends keyof Cliente>(k: K) => (v: Cliente[K]) => setC({ ...c, [k]: v })
   const italiano = (c.idPaese || 'IT') === 'IT'
+  const { archivio } = useArchivio()
+  const imp = impostazioniDi(archivio)
   const pivaKo = italiano && c.partitaIva && !partitaIvaValida(c.partitaIva)
   const cfKo = italiano && c.codiceFiscale && !codiceFiscaleValido(c.codiceFiscale)
 
@@ -97,8 +98,32 @@ function ModuloCliente(p: { cliente: Cliente; salva: (c: Cliente) => void; annul
       <Riquadro titolo="Fatturazione">
         <Spunta etichetta="Sostituto d'imposta (applica la ritenuta d'acconto)" valore={c.sostitutoImposta} cambia={set('sostitutoImposta')} aiuto="Aziende, professionisti, enti: trattengono la ritenuta e la versano per te" />
         <Scelta etichetta="Codice IVA predefinito" valore={c.codiceIvaPredefinito} cambia={(v) => set('codiceIvaPredefinito')(v || undefined)} opzioni={OPZIONI_IVA} vuota="(quello dell'articolo o 22-ORD)" largo />
-        <Scelta etichetta="Pagamento" valore={c.modalitaPagamento} cambia={set('modalitaPagamento')} opzioni={MODALITA_PAGAMENTO} />
-        <Testo etichetta="Giorni per il pagamento" tipo="number" valore={String(c.giorniPagamento ?? '')} cambia={(v) => set('giorniPagamento')(v === '' ? undefined : Number(v))} />
+        <Scelta
+          etichetta="Modalità di pagamento"
+          valore={c.modalitaPagamento}
+          cambia={set('modalitaPagamento')}
+          opzioni={imp.modalita.filter((m) => m.attiva || m.codice === c.modalitaPagamento).map((m) => [m.codice, m.descrizione])}
+        />
+        <Scelta
+          etichetta="Condizione di pagamento"
+          valore={c.condizionePagamento}
+          cambia={(v) => set('condizionePagamento')(v || undefined)}
+          opzioni={imp.condizioni.map((x) => [x.id, x.descrizione])}
+          vuota="Giorni fissi (sotto)"
+          soloEtichetta
+          aiuto="R.D., 30 f.m., 30/60/90 f.m.… genera le rate in fattura"
+        />
+        {!c.condizionePagamento && (
+          <Testo etichetta="Giorni per il pagamento" tipo="number" valore={String(c.giorniPagamento ?? '')} cambia={(v) => set('giorniPagamento')(v === '' ? undefined : Number(v))} />
+        )}
+        <Scelta
+          etichetta="Conto cliente (prima nota)"
+          valore={c.conto}
+          cambia={(v) => set('conto')(v || undefined)}
+          opzioni={imp.pianoConti.filter((x) => x.attivo && x.tipo === 'Patrimoniale - clienti').map((x) => [x.codice, `${x.codice} – ${x.descrizione}`])}
+          vuota="Automatico (Italia/estero)"
+          soloEtichetta
+        />
         <Testo etichetta="Note" valore={c.note} cambia={set('note')} largo />
       </Riquadro>
       <div className="barra-azioni">

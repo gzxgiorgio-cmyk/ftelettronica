@@ -4,6 +4,8 @@ import { ArchivioContext, Bozza } from './archivio'
 import { PaginaArticoli } from './pagine/Articoli'
 import { PaginaClienti } from './pagine/Clienti'
 import { PaginaCodiciIva } from './pagine/CodiciIva'
+import { PaginaDdt } from './pagine/Ddt'
+import { PaginaImpostazioni } from './pagine/Impostazioni'
 import { PaginaFatture } from './pagine/Fatture'
 import { PaginaImporta } from './pagine/Importa'
 import { PaginaMieiDati } from './pagine/MieiDati'
@@ -13,12 +15,14 @@ import { PaginaScadenze } from './pagine/Scadenze'
 const PAGINE = {
   nuova: 'Nuova fattura',
   fatture: 'Fatture emesse',
+  ddt: 'DDT',
   importa: 'Importa XML',
   scadenze: 'Scadenze',
   clienti: 'Clienti',
   articoli: 'Articoli',
   codici: 'Codici IVA',
   dati: 'I miei dati',
+  impostazioni: 'Impostazioni',
 } as const
 export type Pagina = keyof typeof PAGINE
 
@@ -62,6 +66,8 @@ export function App() {
           {pagina === 'articoli' && <PaginaArticoli />}
           {pagina === 'codici' && <PaginaCodiciIva />}
           {pagina === 'dati' && <PaginaMieiDati />}
+          {pagina === 'ddt' && <PaginaDdt />}
+          {pagina === 'impostazioni' && <PaginaImpostazioni />}
         </main>
       </div>
     </ArchivioContext.Provider>

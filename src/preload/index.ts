@@ -11,6 +11,9 @@ const api = {
   validaXml: (xml: string): Promise<EsitoValidazione> => ipcRenderer.invoke('xml:valida', xml),
   apriXml: (): Promise<{ nome: string; contenuto: Uint8Array }[]> => ipcRenderer.invoke('xml:apri'),
   salvaPdf: (html: string, nomeFile: string): Promise<string | null> => ipcRenderer.invoke('pdf:salva', html, nomeFile),
+  pdfBase64: (html: string): Promise<string> => ipcRenderer.invoke('pdf:base64', html),
+  salvaTesto: (nomeFile: string, testo: string, titolo: string): Promise<string | null> => ipcRenderer.invoke('testo:salva', nomeFile, testo, titolo),
+  scegliLogo: (): Promise<string | null> => ipcRenderer.invoke('logo:apri'),
   salvaXml: (nomeFile: string, xml: string): Promise<string | null> => ipcRenderer.invoke('xml:salva', nomeFile, xml),
 }
 

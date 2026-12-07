@@ -4,7 +4,13 @@ import { calcolaFattura } from '../../../core/calcoli'
 import { copiaCortesia } from '../../../core/copiaCortesia'
 import { dec, euro } from '../../../core/decimali'
 import { aperta, residuo } from '../../../core/scadenze'
-import { aggiungiGiorni, dataIt, nomeCliente, oggi, useArchivio } from '../archivio'
+import { dateScadenza } from '../../../core/impostazioni'
+import { primaNota, primaNotaCsv } from '../../../core/primaNota'
+import { Archivio } from '../../../core/archivio'
+import { aggiungiGiorni, dataIt, impostazioniDi, nomeCliente, oggi, opzioniCortesia, useArchivio } from '../archivio'
+
+const cortesia = (a: Archivio, f: FatturaArchiviata) =>
+  copiaCortesia(f.dati, calcolaFattura(f.dati.cedente, f.dati.cliente, f.dati.fattura, { esenteBollo: impostazioniDi(a).parametri.esenteBollo }), opzioniCortesia(a, f.dati))
 
 export function PaginaFatture() {
   const { archivio, aggiorna, apriBozza } = useArchivio()
@@ -13,19 +19,50 @@ export function PaginaFatture() {
     archivio.clienti.find((c) => c.id === f.dati.cliente.id) ??
     archivio.clienti.find((c) => (c.partitaIva && c.partitaIva === f.dati.cliente.partitaIva) || (c.codiceFiscale && c.codiceFiscale === f.dati.cliente.codiceFiscale))
 
+  const imp = impostazioniDi(archivio)
   const duplica = (f: FatturaArchiviata) => {
     const d = oggi()
     const cli = clienteInRubrica(f)
+    const vecchio = f.dati.fattura.pagamento
+    const cond = imp.condizioni.find((c) => c.id === vecchio?.condizione)
+    let pagamento = vecchio ? { ...vecchio } : undefined
+    if (pagamento && imp.parametri.ricalcolaScadenzeDuplica) {
+      if (cond) {
+        const rate = dateScadenza(cond, d)
+        pagamento = { ...pagamento, scadenza: rate[rate.length - 1], rate: rate.length > 1 ? rate : undefined }
+      } else pagamento = { ...pagamento, scadenza: aggiungiGiorni(d, cli?.giorniPagamento ?? 30), rate: undefined }
+    }
     apriBozza({
       clienteId: cli?.id,
       fattura: {
         ...structuredClone(f.dati.fattura),
-        tipoDocumento: 'TD01',
+        tipoDocumento: f.dati.fattura.tipoDocumento === 'TD04' ? 'TD01' : f.dati.fattura.tipoDocumento,
+        tipoDitta: f.dati.fattura.tipoDocumento === 'TD04' ? 'fattura' : f.dati.fattura.tipoDitta,
         collegata: undefined,
+        ddtIds: undefined,
         data: d,
         numero: prossimoNumero(archivio, d, f.dati.fattura.sezionale),
         riferimentiNormativi: undefined,
-        pagamento: f.dati.fattura.pagamento ? { ...f.dati.fattura.pagamento, scadenza: aggiungiGiorni(d, cli?.giorniPagamento ?? 30) } : undefined,
+        pagamento,
+      },
+    })
+  }
+
+  /** La prefattura pagata diventa una fattura vera, con numero del registro principale. */
+  const trasforma = (f: FatturaArchiviata) => {
+    const d = oggi()
+    const t = imp.tipiDocumento.find((x) => x.attivo && x.prioritario && !x.prefattura) ?? imp.tipiDocumento.find((x) => x.td === 'TD01' && !x.prefattura)!
+    apriBozza({
+      clienteId: clienteInRubrica(f)?.id,
+      fattura: {
+        ...structuredClone(f.dati.fattura),
+        tipoDocumento: t.td,
+        tipoDitta: t.id,
+        prefattura: undefined,
+        sezionale: t.sezionale || undefined,
+        data: d,
+        numero: prossimoNumero(archivio, d, t.sezionale || undefined),
+        causale: f.dati.fattura.causale || `Rif. prefattura n. ${f.dati.fattura.numero} del ${dataIt(f.dati.fattura.data)}`,
       },
     })
   }
@@ -37,6 +74,8 @@ export function PaginaFatture() {
       fattura: {
         ...structuredClone(f.dati.fattura),
         tipoDocumento: 'TD04',
+        tipoDitta: 'nota-credito',
+        ddtIds: undefined,
         data: d,
         numero: prossimoNumero(archivio, d, f.dati.fattura.sezionale),
         causale: `Storno della fattura n. ${f.dati.fattura.numero} del ${dataIt(f.dati.fattura.data)}`,
@@ -47,7 +86,16 @@ export function PaginaFatture() {
   }
 
   const pdf = (f: FatturaArchiviata) =>
-    window.api.salvaPdf(copiaCortesia(f.dati, calcolaFattura(f.dati.cedente, f.dati.cliente, f.dati.fattura)), f.nomeFile.replace(/\.xml$/i, '') + '.pdf')
+    window.api.salvaPdf(cortesia(archivio, f), f.nomeFile.replace(/\.(xml|pdf)$/i, '') + '.pdf')
+  const esportaPrimaNota = () => {
+    const da = anno ? `${anno}-01-01` : '0000-01-01'
+    const a = anno ? `${anno}-12-31` : '9999-12-31'
+    const mov = primaNota(archivio.fatture, imp.parametri, imp.pianoConti, da, a)
+    if (!mov.length) return alert('Nessun movimento nel periodo scelto.')
+    const mancanti = [!imp.parametri.contoIva && 'IVA a debito', !imp.parametri.contoRicavi && 'Ricavi'].filter(Boolean)
+    if (mancanti.length && !confirm(`Manca il conto ${mancanti.join(' e ')} (Impostazioni → Piano dei conti): quelle righe usciranno senza codice conto. Esportare lo stesso?`)) return
+    window.api.salvaTesto(`prima-nota-${anno || 'tutto'}.csv`, primaNotaCsv(mov), 'Esporta prima nota')
+  }
   const [anteprima, setAnteprima] = useState<string | null>(null)
   const [anno, setAnno] = useState('')
   const [registro, setRegistro] = useState<string | null>(null)
@@ -78,8 +126,9 @@ export function PaginaFatture() {
             {(archivio.sezionali ?? []).map((x) => <option key={x.codice} value={x.codice}>Sezionale {x.codice}</option>)}
           </select>
         )}
+        <button onClick={esportaPrimaNota} title="Registrazioni proposte di fatture, note di credito e incassi, da importare in contabilità">Esporta prima nota CSV</button>
         <span className="nota">
-          {elenco.length} documenti · totale € {euro(elenco.reduce((s, f) => s + dec(f.totale), 0n))}
+          {elenco.length} documenti · totale € {euro(elenco.filter((f) => !f.dati.fattura.prefattura).reduce((s, f) => s + (f.dati.fattura.tipoDocumento === 'TD04' ? -dec(f.totale) : dec(f.totale)), 0n))}
         </span>
       </div>
       {elenco.length === 0 ? (
@@ -97,17 +146,21 @@ export function PaginaFatture() {
                   <td>{dataIt(f.dati.fattura.data)}</td>
                   <td>{f.dati.fattura.numero}</td>
                   {conSezionali && <td>{f.dati.fattura.sezionale || 'Principale'}</td>}
-                  <td>{f.dati.fattura.tipoDocumento}</td>
+                  <td title={imp.tipiDocumento.find((t) => t.id === f.dati.fattura.tipoDitta)?.descrizione}>{f.dati.fattura.tipoDocumento}</td>
                   <td>{nomeCliente(f.dati.cliente)}</td>
                   <td className="num">{euro(dec(f.totale))}</td>
-                  <td className="num">{f.dati.fattura.tipoDocumento === 'TD04' ? '—' : daIncassare > 0n ? euro(daIncassare) : <span className="ok">incassata</span>}</td>
-                  <td><code>{f.nomeFile}</code></td>
+                  <td className="num">{f.dati.fattura.tipoDocumento === 'TD04' || f.dati.fattura.prefattura ? '—' : daIncassare > 0n ? euro(daIncassare) : <span className="ok">incassata</span>}</td>
+                  <td>{f.dati.fattura.prefattura ? <span className="tenue">prefattura</span> : <code>{f.nomeFile}</code>}</td>
                   <td className="azioni">
                     <button onClick={() => setAnteprima(anteprima === f.id ? null : f.id)}>Vedi</button>
-                    <button onClick={() => window.api.salvaXml(f.nomeFile, f.xml)}>XML</button>
+                    {f.xml && <button onClick={() => window.api.salvaXml(f.nomeFile, f.xml)}>XML</button>}
                     <button onClick={() => pdf(f)}>PDF</button>
-                    <button onClick={() => duplica(f)}>Duplica</button>
-                    {f.dati.fattura.tipoDocumento !== 'TD04' && <button onClick={() => notaDiCredito(f)}>Nota di credito</button>}
+                    {f.dati.fattura.prefattura ? (
+                      <button className="primario" onClick={() => trasforma(f)}>Trasforma in fattura</button>
+                    ) : (
+                      <button onClick={() => duplica(f)}>Duplica</button>
+                    )}
+                    {f.dati.fattura.tipoDocumento !== 'TD04' && !f.dati.fattura.prefattura && <button onClick={() => notaDiCredito(f)}>Nota di credito</button>}
                     <button className="pericolo" onClick={() => elimina(f.id)}>Elimina</button>
                   </td>
                 </tr>
@@ -116,12 +169,12 @@ export function PaginaFatture() {
           </tbody>
         </table>
       )}
-      {anteprima && <Anteprima f={archivio.fatture.find((f) => f.id === anteprima)!} />}
+      {anteprima && <Anteprima f={archivio.fatture.find((f) => f.id === anteprima)!} archivio={archivio} />}
     </div>
   )
 }
 
-function Anteprima({ f }: { f: FatturaArchiviata }) {
+function Anteprima({ f, archivio }: { f: FatturaArchiviata; archivio: Archivio }) {
   const [xml, setXml] = useState(false)
   if (!f) return null
   return (
@@ -133,7 +186,7 @@ function Anteprima({ f }: { f: FatturaArchiviata }) {
       {xml ? (
         <pre className="xml">{f.xml}</pre>
       ) : (
-        <iframe title="Copia di cortesia" sandbox="" srcDoc={copiaCortesia(f.dati, calcolaFattura(f.dati.cedente, f.dati.cliente, f.dati.fattura))} />
+        <iframe title="Copia di cortesia" sandbox="" srcDoc={cortesia(archivio, f)} />
       )}
     </section>
   )

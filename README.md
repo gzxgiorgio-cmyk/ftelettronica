@@ -6,9 +6,16 @@ Non invia nulla allo SdI: il file XML creato si carica sul portale *Fatture e Co
 
 ## Cosa fa
 
-- **I miei dati**: anagrafica del cedente, regime fiscale, IBAN, ritenuta d'acconto, cassa previdenziale o rivalsa INPS, addebito del bollo, numerazione e sezionali, backup.
-- **Clienti**: rubrica con P.IVA/CF (controllati), codice destinatario o PEC, sostituto d'imposta, codice IVA e pagamento predefiniti.
-- **Articoli**: servizi e prodotti ricorrenti con prezzo, codice IVA e ritenuta.
+- **I miei dati**: anagrafica del cedente, iscrizione REA (ufficio, numero, capitale sociale, socio unico, liquidazione), albo professionale, telefono, fax, email, sito, logo, regime fiscale, IBAN, ritenuta d'acconto, cassa previdenziale o rivalsa INPS, addebito del bollo, numerazione e sezionali, backup.
+- **Clienti**: rubrica con P.IVA/CF (controllati), codice destinatario o PEC, sostituto d'imposta, codice IVA, modalità e condizione di pagamento, conto contabile.
+- **Articoli**: servizi e prodotti ricorrenti con prezzo, codice IVA, ritenuta e conto ricavi.
+- **DDT**: documenti di trasporto con numerazione propria, causale, vettore, colli, peso, porto e stampa PDF. A fine mese, per ogni cliente, **fattura differita TD24** con tutti i DDT non ancora fatturati: righe del DDT (con riga di commento “DDT n. … del …” se scelta), riferimenti `DatiDDT` nell'XML, DDT segnati come fatturati.
+- **Impostazioni**:
+  - *Parametri documenti*: causale predefinita, prezzi IVA inclusa (scorporo), IVA per cassa (esigibilità D), priorità del codice IVA (cliente o articolo), data proposta, ricalcolo scadenze nel duplicare, bollo esente e dicitura del bollo.
+  - *Fattura elettronica e PDF*: progressivo invio di partenza, dati di pagamento nell'XML, PDF allegato dentro l'XML, dove scrivere “Inversione contabile” (riferimento normativo o AltriDatiGestionali INVCONT), colore del PDF, note per clienti con P.IVA, privati ed esteri.
+  - *Tipi documento*: i documenti usati dalla ditta (fattura, prefattura, autotrasportatore, margine, acconto, note di credito e debito, differite TD24/TD25, TD26, TD27) con codice TD, prioritario, descrizione in stampa e registro. La **prefattura** non è fiscale: niente XML, numerazione n/PF/anno, poi “Trasforma in fattura”.
+  - *Pagamenti*: modalità MP01–MP23 attive o no, con conto di incasso; condizioni di pagamento (R.D., 30/60/90… f.m., 30/60/90 data fattura, R.B. 0-30 FM) che generano rate e scadenze.
+  - *Piano dei conti*: conti modificabili e conti usati per la **prima nota CSV** (Fatture emesse → Esporta prima nota), con fatture, note di credito, ritenute e incassi.
 - **Nuova fattura**: righe con sconto %, IVA, riepiloghi, cassa previdenziale, ritenuta d'acconto, bollo automatico, riferimenti normativi, totale e netto a pagare. Crea l'XML, lo valida e lo salva con il nome corretto (`IT<codice fiscale>_<progressivo>.xml`). Subito dopo puoi salvare la **copia di cortesia in PDF** da mandare al cliente.
 - **Fatture emesse**: archivio con copia leggibile e XML, file XML e PDF, **Duplica** e **Nota di credito** (TD04 collegata alla fattura, con causale di storno).
 - **Numerazione**: il registro principale numera insieme fatture, note di credito e note di debito (1/2026, 2/2026…), ripartendo ogni anno. Per casi particolari si aggiungono **sezionali** con numerazione propria (1/A/2026). L'app propone il numero e blocca i doppioni.
@@ -60,5 +67,5 @@ Struttura:
 ## Limiti noti
 
 - Solo FPR12 (privati). Le fatture verso la Pubblica Amministrazione (FPA12, split payment) non sono ancora gestite.
-- Una sola cassa previdenziale per fattura; sconti solo in percentuale sulla riga (niente maggiorazioni o sconti sul totale); una sola rata per fattura; niente fatture semplificate.
+- Una sola cassa previdenziale per fattura; sconti solo in percentuale sulla riga (niente maggiorazioni o sconti sul totale); niente fatture semplificate.
 - Nessun invio allo SdI né firma digitale.

@@ -44,10 +44,63 @@ export function PaginaMieiDati() {
         <CampiSede sede={c.sede} cambia={set('sede')} />
       </Riquadro>
 
+      <Riquadro titolo="Iscrizione al Registro delle Imprese (REA)">
+        <p className="nota pieno">Obbligatoria per le società iscritte al Registro delle Imprese. Capitale sociale e socio unico servono solo a S.r.l. e S.p.A.; per S.n.c. e ditte individuali lasciali vuoti.</p>
+        <Testo etichetta="Ufficio (provincia)" valore={c.rea?.ufficio} cambia={(v) => set('rea')(v || c.rea?.numero ? { numero: '', ...c.rea, ufficio: v } : undefined)} maiuscolo max={2} segnaposto="NO" />
+        <Testo etichetta="Numero REA" valore={c.rea?.numero} cambia={(v) => set('rea')(v || c.rea?.ufficio ? { ufficio: '', ...c.rea, numero: v } : undefined)} max={20} segnaposto="131137" />
+        {c.rea && (
+          <>
+            <Testo etichetta="Capitale sociale €" valore={c.rea.capitaleSociale} cambia={(v) => set('rea')({ ...c.rea!, capitaleSociale: v || undefined })} segnaposto="facoltativo" />
+            <Scelta
+              etichetta="Soci"
+              valore={c.rea.socioUnico ?? ''}
+              cambia={(v) => set('rea')({ ...c.rea!, socioUnico: (v || undefined) as 'SU' | 'SM' | undefined })}
+              opzioni={[['SU', 'Socio unico'], ['SM', 'Più soci']]}
+              vuota="Non indicato"
+              soloEtichetta
+            />
+            <Spunta etichetta="Società in liquidazione" valore={c.rea.inLiquidazione} cambia={(v) => set('rea')({ ...c.rea!, inLiquidazione: v })} />
+          </>
+        )}
+      </Riquadro>
+
+      <Riquadro titolo="Albo professionale (facoltativo)">
+        <Testo etichetta="Albo" valore={c.albo?.nome} cambia={(v) => set('albo')(v ? { ...c.albo, nome: v } : undefined)} segnaposto="es. Ordine degli Ingegneri" largo />
+        {c.albo && (
+          <>
+            <Testo etichetta="Provincia" valore={c.albo.provincia} cambia={(v) => set('albo')({ ...c.albo!, provincia: v || undefined })} maiuscolo max={2} />
+            <Testo etichetta="Numero iscrizione" valore={c.albo.numero} cambia={(v) => set('albo')({ ...c.albo!, numero: v || undefined })} />
+            <Testo etichetta="Data iscrizione" tipo="date" valore={c.albo.data} cambia={(v) => set('albo')({ ...c.albo!, data: v || undefined })} />
+          </>
+        )}
+      </Riquadro>
+
       <Riquadro titolo="Contatti e pagamento">
         <Testo etichetta="Email" valore={c.email} cambia={set('email')} />
         <Testo etichetta="Telefono" valore={c.telefono} cambia={set('telefono')} />
+        <Testo etichetta="Fax" valore={c.fax} cambia={(v) => set('fax')(v || undefined)} />
+        <Testo etichetta="Sito web" valore={c.sitoWeb} cambia={(v) => set('sitoWeb')(v || undefined)} aiuto="Solo sulla copia PDF" />
         <Testo etichetta="IBAN" valore={c.iban} cambia={set('iban')} maiuscolo largo aiuto="Viene scritto in fattura quando il pagamento è con bonifico" />
+      </Riquadro>
+
+      <Riquadro titolo="Logo (solo per la copia PDF e i DDT)">
+        <div className="pieno barra-azioni">
+          {c.logo ? <img className="logo-anteprima" src={c.logo} alt="Logo" /> : <span className="nota">Nessun logo.</span>}
+          <button
+            onClick={async () => {
+              try {
+                const l = await window.api.scegliLogo()
+                if (l) set('logo')(l)
+              } catch (e) {
+                alert(String((e as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+              }
+            }}
+          >
+            {c.logo ? 'Cambia logo…' : 'Carica logo…'}
+          </button>
+          {c.logo && <button className="pericolo" onClick={() => set('logo')(undefined)}>Togli</button>}
+          <span className="nota">PNG o JPG fino a 500 KB. Colore e note del PDF: menu Impostazioni.</span>
+        </div>
       </Riquadro>
 
       <Riquadro titolo="Ritenuta d'acconto">
