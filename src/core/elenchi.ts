@@ -2,11 +2,15 @@
 
 export const TIPI_DOCUMENTO: [string, string][] = [
   ['TD01', 'Fattura'],
+  ['TD02', 'Acconto/anticipo su fattura'],
+  ['TD03', 'Acconto/anticipo su parcella'],
   ['TD04', 'Nota di credito'],
   ['TD05', 'Nota di debito'],
   ['TD06', 'Parcella'],
   ['TD24', 'Fattura differita (beni con DDT)'],
   ['TD25', 'Fattura differita (triangolazione)'],
+  ['TD26', 'Cessione di beni ammortizzabili'],
+  ['TD27', 'Autoconsumo o cessioni gratuite senza rivalsa'],
 ]
 
 export const REGIMI_FISCALI: [string, string][] = [

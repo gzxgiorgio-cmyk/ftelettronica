@@ -29,7 +29,7 @@ export interface FileLetto {
 const SEMPRE_ARRAY = new Set([
   'FatturaElettronicaBody', 'DettaglioLinee', 'DatiRiepilogo', 'DatiPagamento', 'DettaglioPagamento',
   'Causale', 'DatiRitenuta', 'ScontoMaggiorazione', 'CodiceArticolo', 'AltriDatiGestionali',
-  'DatiCassaPrevidenziale', 'DatiFattureCollegate',
+  'DatiCassaPrevidenziale', 'DatiFattureCollegate', 'DatiDDT', 'RiferimentoNumeroLinea', 'Allegati',
 ])
 
 /** Estrae l'XML da un file .xml oppure da un .xml.p7m firmato (formato CAdES, anche in base64). */
@@ -85,6 +85,24 @@ export function leggiFattura(xml: string): FileLetto {
     sede: sede(cp.Sede),
     email: cp.Contatti?.Email,
     telefono: cp.Contatti?.Telefono,
+    fax: cp.Contatti?.Fax,
+    rea: cp.IscrizioneREA?.NumeroREA
+      ? {
+          ufficio: cp.IscrizioneREA.Ufficio,
+          numero: cp.IscrizioneREA.NumeroREA,
+          capitaleSociale: cp.IscrizioneREA.CapitaleSociale,
+          socioUnico: cp.IscrizioneREA.SocioUnico,
+          inLiquidazione: cp.IscrizioneREA.StatoLiquidazione === 'LS',
+        }
+      : undefined,
+    albo: cp.DatiAnagrafici.AlboProfessionale
+      ? {
+          nome: cp.DatiAnagrafici.AlboProfessionale,
+          provincia: cp.DatiAnagrafici.ProvinciaAlbo,
+          numero: cp.DatiAnagrafici.NumeroIscrizioneAlbo,
+          data: cp.DatiAnagrafici.DataIscrizioneAlbo,
+        }
+      : undefined,
   }
   const cc = h.CessionarioCommittente
   const cliente: Cliente = {
@@ -126,6 +144,16 @@ export function leggiFattura(xml: string): FileLetto {
 
     const riepiloghi = (body.DatiBeniServizi.DatiRiepilogo ?? []) as any[]
     const riferimenti: Record<string, string> = {}
+    // DDT richiamati: numero di linea -> estremi del DDT
+    const ddtDiLinea = new Map<number, { numero: string; data: string }>()
+    const ddtSenzaLinee: { numero: string; data: string }[] = []
+    for (const d of (body.DatiGenerali.DatiDDT ?? []) as any[]) {
+      const est = { numero: String(d.NumeroDDT), data: d.DataDDT }
+      const linee = (d.RiferimentoNumeroLinea ?? []) as string[]
+      if (!linee.length) ddtSenzaLinee.push(est)
+      for (const n of linee) ddtDiLinea.set(Number(n), est)
+    }
+    const esigibilita = riepiloghi.find((r) => r.EsigibilitaIVA)?.EsigibilitaIVA as 'I' | 'D' | 'S' | undefined
     const righe: Riga[] = ((body.DatiBeniServizi.DettaglioLinee ?? []) as any[]).map((l) => {
       const natura: string | undefined = l.Natura
       const rif = riepiloghi.find((r) => Number(r.AliquotaIVA) === Number(l.AliquotaIVA) && (r.Natura ?? '') === (natura ?? ''))?.RiferimentoNormativo
@@ -146,9 +174,13 @@ export function leggiFattura(xml: string): FileLetto {
         quantita = '1'
         prezzo = l.PrezzoTotale
       }
+      const commento = !l.Quantita && dec(l.PrezzoUnitario) === 0n && dec(l.PrezzoTotale) === 0n
       return {
+        codiceArticolo: ((l.CodiceArticolo ?? []) as any[])[0]?.CodiceValore,
+        commento: commento || undefined,
+        ddt: ddtDiLinea.get(Number(l.NumeroLinea)) ?? (ddtSenzaLinee.length === 1 ? ddtSenzaLinee[0] : undefined),
         descrizione: l.Descrizione ?? '',
-        quantita: quantita ? formatta(dec(quantita), 0, 8) : undefined,
+        quantita: quantita && !commento ? formatta(dec(quantita), 0, 8) : undefined,
         unitaMisura: l.UnitaMisura,
         prezzoUnitario: formatta(dec(prezzo), 2, 8),
         codiceIva: codice.codice,
@@ -176,11 +208,21 @@ export function leggiFattura(xml: string): FileLetto {
         bollo: g.DatiBollo ? 'si' : 'no',
         riferimentiNormativi: riferimenti,
         collegata: collegata?.IdDocumento ? { numero: collegata.IdDocumento, data: collegata.Data ?? '' } : undefined,
+        esigibilitaIva: esigibilita && esigibilita !== 'I' ? esigibilita : undefined,
         pagamento: primo
-          ? { condizioni: primo.condizioni ?? 'TP02', modalita: primo.ModalitaPagamento, scadenza: primo.DataScadenzaPagamento, iban: primo.IBAN }
+          ? {
+              condizioni: primo.condizioni ?? 'TP02',
+              modalita: primo.ModalitaPagamento,
+              scadenza: primo.DataScadenzaPagamento,
+              iban: primo.IBAN,
+              rate: pagamenti.length > 1 ? pagamenti.map((p) => p.DataScadenzaPagamento ?? g.Data) : undefined,
+            }
           : undefined,
+        senzaDatiPagamento: pagamenti.length ? undefined : true,
       },
     }
+    if (ddtSenzaLinee.length > 1) avvisi.push(`${ddtSenzaLinee.length} DDT richiamati senza numero di riga: riferimenti non collegati alle righe.`)
+    if (body.Allegati?.length) avvisi.push(`${body.Allegati.length} allegato/i nel file: non importati.`)
     if (pagamenti.length > 1) avvisi.push(`${pagamenti.length} rate di pagamento: diventano ${pagamenti.length} scadenze.`)
 
     // Ricalcolo e confronto con quanto dichiarato nel file

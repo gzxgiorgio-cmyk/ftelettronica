@@ -1,4 +1,6 @@
 // Struttura dell'archivio locale (un file JSON nella cartella dati dell'app).
+import { Ddt } from './ddt'
+import { Impostazioni } from './impostazioni'
 import { Articolo, Cedente, Cliente, DatiFattura } from './tipi'
 
 export interface Incasso {
@@ -6,6 +8,8 @@ export interface Incasso {
   data: string
   importo: string
   nota?: string
+  /** Conto banca o cassa dell'incasso (contabilità). */
+  conto?: string
 }
 
 export interface Scadenza {
@@ -42,6 +46,8 @@ export interface Archivio {
   clienti: Cliente[]
   articoli: Articolo[]
   fatture: FatturaArchiviata[]
+  impostazioni?: Impostazioni
+  ddt?: Ddt[]
   /** Ultimo progressivo invio usato (diventa la parte finale del nome file). */
   ultimoProgressivo: number
 }

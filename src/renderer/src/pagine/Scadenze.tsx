@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react'
 import { dec, euro } from '../../../core/decimali'
 import { Scadenza } from '../../../core/archivio'
 import { VoceScadenzario, chiudiPerIntero, registraIncasso, riapri, scadenzario } from '../../../core/scadenze'
-import { dataIt, oggi, useArchivio } from '../archivio'
+import { dataIt, impostazioniDi, oggi, useArchivio } from '../archivio'
 
 const ETICHETTE = { aperta: 'Aperta', parziale: 'Incassata in parte', scaduta: 'Scaduta', chiusa: 'Chiusa' }
 
@@ -13,6 +13,10 @@ export function PaginaScadenze() {
   const [dataIncasso, setDataIncasso] = useState(oggi())
   const [errore, setErrore] = useState('')
   const [aperto, setAperto] = useState<string | null>(null)
+  const [conto, setConto] = useState('')
+  const imp = impostazioniDi(archivio)
+  /** Conto di incasso: quello scelto, altrimenti quello della modalità di pagamento della fattura. */
+  const contoPer = (v: VoceScadenzario) => conto || imp.modalita.find((m) => m.codice === v.fattura.dati.fattura.pagamento?.modalita)?.conto
 
   const voci = scadenzario(archivio.fatture, oggi(), !tutte)
   const aperte = voci.filter((v) => v.stato !== 'chiusa')
@@ -45,6 +49,13 @@ export function PaginaScadenze() {
       <div className="barra-azioni">
         <label className="spunta"><input type="checkbox" checked={tutte} onChange={(e) => setTutte(e.target.checked)} /> Mostra anche le chiuse</label>
         <label className="campo in-linea"><span>Data incasso</span><input type="date" value={dataIncasso} onChange={(e) => setDataIncasso(e.target.value)} /></label>
+        <label className="campo in-linea">
+          <span>Incassato su</span>
+          <select value={conto} onChange={(e) => setConto(e.target.value)}>
+            <option value="">Conto della modalità di pagamento</option>
+            {imp.pianoConti.filter((c) => c.attivo && c.tipo === 'Patrimoniale').map((c) => <option key={c.codice} value={c.codice}>{c.codice} – {c.descrizione}</option>)}
+          </select>
+        </label>
       </div>
       {errore && <div className="messaggio errore">{errore}</div>}
       {voci.length === 0 ? (
@@ -80,7 +91,7 @@ export function PaginaScadenze() {
                       checked={v.stato === 'chiusa'}
                       onChange={(e) =>
                         e.target.checked
-                          ? modifica(v, (s) => chiudiPerIntero(s, dataIncasso))
+                          ? modifica(v, (s) => chiudiPerIntero(s, dataIncasso, contoPer(v)))
                           : confirm('Riaprire la scadenza annullando l’ultimo incasso registrato?') && modifica(v, (s) => riapri(s, true))
                       }
                     />
@@ -94,7 +105,7 @@ export function PaginaScadenze() {
                           value={importi[v.scadenza.id] ?? ''}
                           onChange={(e) => setImporti({ ...importi, [v.scadenza.id]: e.target.value })}
                         />
-                        <button disabled={!importi[v.scadenza.id]} onClick={() => modifica(v, (s) => registraIncasso(s, importi[s.id].replace(',', '.'), dataIncasso))}>
+                        <button disabled={!importi[v.scadenza.id]} onClick={() => modifica(v, (s) => registraIncasso(s, importi[s.id].replace(',', '.'), dataIncasso, undefined, contoPer(v)))}>
                           Registra
                         </button>
                       </span>

@@ -68,6 +68,27 @@ export function totaleRigaScontata(quantita: Dec, prezzo: Dec, scontoPercento: D
   return neg ? -r : r
 }
 
+/** Scorporo IVA: dal prezzo IVA inclusa al prezzo netto, con 8 decimali (metà per eccesso). */
+export function scorpora(lordo: Dec, aliquota: Dec): Dec {
+  const den = 100n * FATTORE + aliquota // (100 + aliquota) in scala 8
+  const num = lordo * 100n * FATTORE // scala 16
+  const neg = num < 0n
+  const abs = neg ? -num : num
+  const r = (abs * 2n + den) / (den * 2n) // arrotondato, scala 8
+  return neg ? -r : r
+}
+
+/** Divide un importo in n parti ai centesimi: le prime uguali, l'ultima assorbe il resto. */
+export function dividiInRate(totale: Dec, n: number): Dec[] {
+  if (n <= 1) return [totale]
+  const passo = 10n ** BigInt(SCALA - 2)
+  const centesimi = totale / passo
+  const quota = centesimi / BigInt(n)
+  const rate = Array.from({ length: n - 1 }, () => quota * passo)
+  rate.push(totale - quota * passo * BigInt(n - 1))
+  return rate
+}
+
 /** Formatta con almeno `min` e al massimo `max` cifre decimali (punto come separatore). */
 export function formatta(v: Dec, min = 2, max = min): string {
   const neg = v < 0n

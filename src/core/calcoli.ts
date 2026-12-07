@@ -1,6 +1,6 @@
 // Calcolo di totali, riepiloghi IVA, ritenuta d'acconto e bollo.
 import { CodiceIva, IMPORTO_BOLLO, SOGLIA_BOLLO, riferimentoNormativo, trovaCodiceIva } from './codiciIva'
-import { Dec, dec, percentuale, somma, totaleRiga, totaleRigaScontata } from './decimali'
+import { Dec, dec, dividiInRate, percentuale, scorpora, somma, totaleRiga, totaleRigaScontata } from './decimali'
 import { Cedente, Cliente, Fattura, Riga } from './tipi'
 
 export interface RigaCalcolata {
@@ -54,6 +54,8 @@ export interface Calcolo {
   motivoBollo: string
   /** Netto da pagare: totale meno ritenuta. */
   netto: Dec
+  /** Rate di pagamento (una sola per il pagamento completo). */
+  rate: { scadenza: string; importo: Dec }[]
 }
 
 export const DESCRIZIONE_RIMBORSO_BOLLO = 'Rimborso imposta di bollo'
@@ -61,7 +63,11 @@ export const DESCRIZIONE_RIMBORSO_BOLLO = 'Rimborso imposta di bollo'
 // Documenti per cui l'Agenzia non richiede il bollo (autofatture, integrazioni).
 const TIPI_SENZA_BOLLO = new Set(['TD16', 'TD17', 'TD18', 'TD19', 'TD28'])
 
-export function calcolaFattura(cedente: Cedente, cliente: Cliente, fattura: Fattura): Calcolo {
+export interface OpzioniCalcolo {
+  esenteBollo?: boolean
+}
+
+export function calcolaFattura(cedente: Cedente, cliente: Cliente, fattura: Fattura, opzioni: OpzioniCalcolo = {}): Calcolo {
   let righe = fattura.righe.map((r, i) => calcolaRiga(r, i + 1))
 
   // --- Bollo ---
@@ -75,6 +81,9 @@ export function calcolaFattura(cedente: Cedente, cliente: Cliente, fattura: Fatt
   } else if (scelta === 'no') {
     bollo = false
     motivoBollo = 'Bollo escluso manualmente.'
+  } else if (opzioni.esenteBollo) {
+    bollo = false
+    motivoBollo = 'La ditta è esente dall’imposta di bollo.'
   } else if (TIPI_SENZA_BOLLO.has(fattura.tipoDocumento)) {
     bollo = false
     motivoBollo = `Il tipo documento ${fattura.tipoDocumento} non richiede il bollo.`
@@ -131,7 +140,7 @@ export function calcolaFattura(cedente: Cedente, cliente: Cliente, fattura: Fatt
         natura: codice.natura,
         imponibile: 0n,
         imposta: 0n,
-        esigibilita: codice.natura ? undefined : 'I',
+        esigibilita: codice.natura ? undefined : (fattura.esigibilitaIva ?? 'I'),
         riferimentoNormativo: codice.natura ? rif : undefined,
       }
       gruppi.set(chiave, g)
@@ -169,7 +178,14 @@ export function calcolaFattura(cedente: Cedente, cliente: Cliente, fattura: Fatt
     if (cassa) cassa.ritenuta = false
   }
 
+  const netto = totale - (ritenuta?.importo ?? 0n)
+  const pag = fattura.pagamento
+  const date = pag?.rate?.length ? pag.rate : [pag?.scadenza || fattura.data]
+  const importi = dividiInRate(netto, date.length)
+  const rate = date.map((scadenza, i) => ({ scadenza, importo: importi[i] }))
+
   return {
+    rate,
     righe,
     riepiloghi,
     imponibile,
@@ -179,14 +195,18 @@ export function calcolaFattura(cedente: Cedente, cliente: Cliente, fattura: Fatt
     ritenuta,
     bollo,
     motivoBollo,
-    netto: totale - (ritenuta?.importo ?? 0n),
+    netto,
   }
 }
 
 function calcolaRiga(riga: Riga, numero: number): RigaCalcolata {
   const codice = trovaCodiceIva(riga.codiceIva)
+  if (riga.commento) {
+    return { numero, riga, codice, prezzoUnitario: 0n, prezzoTotale: 0n, ritenuta: false }
+  }
   const quantita = riga.quantita?.trim() ? dec(riga.quantita) : undefined
-  const prezzoUnitario = dec(riga.prezzoUnitario)
+  const prezzoInserito = dec(riga.prezzoUnitario)
+  const prezzoUnitario = riga.ivaInclusa && dec(codice.aliquota) > 0n ? scorpora(prezzoInserito, dec(codice.aliquota)) : prezzoInserito
   const sconto = riga.sconto?.trim() ? dec(riga.sconto) : undefined
   if (sconto !== undefined && (sconto < 0n || sconto > dec(100))) throw new Error('Lo sconto deve essere tra 0 e 100%.')
   return {

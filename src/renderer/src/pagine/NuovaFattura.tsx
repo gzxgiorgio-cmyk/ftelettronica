@@ -1,28 +1,79 @@
 import { useMemo, useState } from 'react'
-import { FatturaArchiviata, numeroGiaUsato, nuovoId, prossimoNumero, prossimoProgressivo } from '../../../core/archivio'
+import { Archivio, FatturaArchiviata, numeroGiaUsato, nuovoId, prossimoNumero, prossimoProgressivo } from '../../../core/archivio'
 import { Calcolo, calcolaFattura } from '../../../core/calcoli'
 import { CODICI_IVA, riferimentoNormativo, trovaCodiceIva } from '../../../core/codiciIva'
 import { Problema, controllaFattura } from '../../../core/controlli'
 import { euro, formatta } from '../../../core/decimali'
-import { CONDIZIONI_PAGAMENTO, MODALITA_PAGAMENTO, TIPI_CASSA, TIPI_DOCUMENTO } from '../../../core/elenchi'
+import { CONDIZIONI_PAGAMENTO, TIPI_CASSA } from '../../../core/elenchi'
+import { Impostazioni, TipoDocumentoDitta, dateScadenza } from '../../../core/impostazioni'
 import { generaFattura } from '../../../core/generaXml'
 import { copiaCortesia } from '../../../core/copiaCortesia'
 import { scadenzaIniziale } from '../../../core/scadenze'
-import { DatiFattura, Fattura, Riga } from '../../../core/tipi'
+import { DatiFattura, Fattura, Pagamento, Riga } from '../../../core/tipi'
 import type { ErroreValidazione } from '../../../core/validazione'
-import { aggiungiGiorni, dataIt, nomeCliente, oggi, useArchivio } from '../archivio'
+import { aggiungiGiorni, dataIt, impostazioniDi, nomeCliente, oggi, opzioniCortesia, useArchivio } from '../archivio'
 import { Riquadro, Scelta, Spunta, Testo } from '../campi'
 
-function fatturaVuota(numero: string): Fattura {
+/** Registro delle prefatture: numerazione propria, non fiscale. */
+const REGISTRO_PREFATTURE = 'PF'
+
+const tipiAttivi = (imp: Impostazioni) => imp.tipiDocumento.filter((t) => t.attivo)
+const tipoPredefinito = (imp: Impostazioni) => tipiAttivi(imp).find((t) => t.prioritario) ?? tipiAttivi(imp)[0] ?? imp.tipiDocumento[0]
+const registroDi = (t: TipoDocumentoDitta) => (t.prefattura ? REGISTRO_PREFATTURE : t.sezionale || undefined)
+
+/** Data proposta: oggi, oppure la data dell'ultima fattura emessa se successiva. */
+function dataProposta(a: Archivio, imp: Impostazioni): string {
   const d = oggi()
+  if (imp.parametri.dataProposta !== 'ultima') return d
+  const ultima = a.fatture.filter((f) => !f.dati.fattura.prefattura).map((f) => f.dati.fattura.data).sort().pop()
+  return ultima && ultima.slice(0, 4) === d.slice(0, 4) ? ultima : d
+}
+
+/** Applica il tipo documento della ditta: codice TD, registro e numero. */
+function conTipo(a: Archivio, f: Fattura, t: TipoDocumentoDitta): Fattura {
+  const registro = registroDi(t)
   return {
+    ...f,
+    tipoDitta: t.id,
+    tipoDocumento: t.td,
+    prefattura: t.prefattura || undefined,
+    sezionale: registro,
+    numero: prossimoNumero(a, f.data, registro),
+    righe: t.particolare === 'margine' ? f.righe.map((r) => ({ ...r, codiceIva: '00-MARG' })) : f.righe,
+  }
+}
+
+function fatturaVuota(a: Archivio): Fattura {
+  const imp = impostazioniDi(a)
+  const p = imp.parametri
+  const d = dataProposta(a, imp)
+  const f: Fattura = {
     tipoDocumento: 'TD01',
     divisa: 'EUR',
     data: d,
-    numero,
+    numero: '',
+    causale: p.causalePredefinita || undefined,
     righe: [],
     bollo: 'auto',
+    esigibilitaIva: p.ivaPerCassa ? 'D' : undefined,
     pagamento: { condizioni: 'TP02', modalita: 'MP05', scadenza: aggiungiGiorni(d, 30) },
+  }
+  return conTipo(a, f, tipoPredefinito(imp))
+}
+
+/** Pagamento secondo una condizione: rate e scadenze calcolate dalla data documento. */
+function pagamentoDa(imp: Impostazioni, pag: Fattura['pagamento'], condizioneId: string | undefined, data: string): Fattura['pagamento'] {
+  const base: Pagamento = { condizioni: 'TP02', modalita: 'MP05', ...pag }
+  const cond = imp.condizioni.find((c) => c.id === condizioneId)
+  if (!cond) return { ...base, condizione: undefined, rate: undefined }
+  const rate = dateScadenza(cond, data)
+  return {
+    ...base,
+    condizione: cond.id,
+    modalita: cond.modalita || base.modalita,
+    condizioni: rate.length > 1 ? 'TP01' : 'TP02',
+    scadenza: rate[rate.length - 1],
+    rate: rate.length > 1 ? rate : undefined,
   }
 }
 
@@ -34,7 +85,16 @@ type Esito =
 export function PaginaNuovaFattura() {
   const { archivio, aggiorna, vai, bozza, apriBozza } = useArchivio()
   const [clienteId, setClienteId] = useState(bozza?.clienteId ?? '')
-  const [f, setF] = useState<Fattura>(() => bozza?.fattura ?? fatturaVuota(prossimoNumero(archivio, oggi())))
+  const imp = impostazioniDi(archivio)
+  const p = imp.parametri
+  const [f, setF] = useState<Fattura>(() => {
+    if (!bozza) return fatturaVuota(archivio)
+    const b = bozza.fattura
+    // Bozze da documenti senza tipo della ditta (importati o vecchi): prendi il primo tipo con lo stesso TD.
+    if (b.tipoDitta) return b
+    const t = tipiAttivi(imp).find((x) => x.td === b.tipoDocumento && !x.prefattura)
+    return t ? { ...b, tipoDitta: t.id } : b
+  })
   const [esito, setEsito] = useState<Esito | null>(null)
   const [lavoro, setLavoro] = useState(false)
 
@@ -45,11 +105,12 @@ export function PaginaNuovaFattura() {
   const calcolo: Calcolo | null = useMemo(() => {
     if (!cedente || !cliente) return null
     try {
-      return calcolaFattura(cedente, cliente, f)
+      return calcolaFattura(cedente, cliente, f, { esenteBollo: p.esenteBollo })
     } catch {
       return null
     }
-  }, [cedente, cliente, f])
+  }, [cedente, cliente, f, p.esenteBollo])
+  const tipo = imp.tipiDocumento.find((t) => t.id === f.tipoDitta)
 
   if (!cedente)
     return (
@@ -64,40 +125,55 @@ export function PaginaNuovaFattura() {
     setEsito(null)
   }
   const setPag = (k: keyof NonNullable<Fattura['pagamento']>) => (v: string) =>
-    set('pagamento')({ condizioni: 'TP02', modalita: 'MP05', ...f.pagamento, [k]: v })
+    set('pagamento')({ condizioni: 'TP02', modalita: 'MP05', ...f.pagamento, [k]: v, ...(k === 'scadenza' ? { rate: undefined, condizione: undefined } : {}) })
   const setRiga = (i: number, r: Partial<Riga>) => set('righe')(f.righe.map((x, j) => (j === i ? { ...x, ...r } : x)))
 
-  const codiceDefault = () => cliente?.codiceIvaPredefinito || (cedente.regimeFiscale === 'RF19' ? '00-FORF' : '22-ORD')
-  const aggiungiRiga = () => set('righe')([...f.righe, { descrizione: '', quantita: '1', prezzoUnitario: '', codiceIva: codiceDefault() }])
+  const margine = tipo?.particolare === 'margine'
+  const codiceDefault = () => (margine ? '00-MARG' : cliente?.codiceIvaPredefinito || (cedente.regimeFiscale === 'RF19' ? '00-FORF' : '22-ORD'))
+  const aggiungiRiga = () =>
+    set('righe')([...f.righe, { descrizione: '', quantita: '1', prezzoUnitario: '', codiceIva: codiceDefault(), ivaInclusa: p.prezziIvaInclusa || undefined }])
+  const aggiungiCommento = () => set('righe')([...f.righe, { descrizione: '', prezzoUnitario: '0', codiceIva: f.righe[0]?.codiceIva ?? codiceDefault(), commento: true }])
   const aggiungiArticolo = (id: string) => {
     const a = archivio.articoli.find((x) => x.id === id)
     if (!a) return
+    const dalCliente = cliente?.codiceIvaPredefinito
+    const codiceIva = margine ? '00-MARG' : p.prioritaCodiceIva === 'articolo' ? a.codiceIva || dalCliente! : dalCliente || a.codiceIva
     set('righe')([
       ...f.righe,
       {
+        codiceArticolo: a.codice,
         descrizione: a.descrizione,
         quantita: '1',
         unitaMisura: a.unitaMisura,
         prezzoUnitario: a.prezzo,
-        codiceIva: cliente?.codiceIvaPredefinito || a.codiceIva,
+        codiceIva,
         ritenuta: a.soggettoRitenuta ?? true,
+        contoRicavo: a.contoRicavo,
+        ivaInclusa: p.prezziIvaInclusa || undefined,
       },
     ])
+  }
+  const scegliTipo = (id: string) => {
+    const t = imp.tipiDocumento.find((x) => x.id === id)
+    if (!t) return
+    setF(conTipo(archivio, f, t))
+    setEsito(null)
   }
 
   const scegliCliente = (id: string) => {
     setClienteId(id)
     const c = archivio.clienti.find((x) => x.id === id)
-    if (c)
+    if (c) {
+      const pag: Pagamento = { condizioni: 'TP02', modalita: 'MP05', ...f.pagamento }
+      const pagamento: Pagamento | undefined = c.condizionePagamento
+        ? pagamentoDa(imp, { ...pag, modalita: c.modalitaPagamento || pag.modalita }, c.condizionePagamento, f.data)
+        : { ...pag, condizione: undefined, rate: undefined, modalita: c.modalitaPagamento || pag.modalita, scadenza: aggiungiGiorni(f.data, c.giorniPagamento ?? 30) }
       setF({
         ...f,
-        pagamento: f.pagamento && {
-          ...f.pagamento,
-          modalita: c.modalitaPagamento || f.pagamento.modalita,
-          scadenza: aggiungiGiorni(f.data, c.giorniPagamento ?? 30),
-        },
-        righe: c.codiceIvaPredefinito ? f.righe.map((r) => ({ ...r, codiceIva: c.codiceIvaPredefinito! })) : f.righe,
+        pagamento: f.pagamento || f.tipoDocumento !== 'TD04' ? pagamento : undefined,
+        righe: c.codiceIvaPredefinito && !margine ? f.righe.map((r) => ({ ...r, codiceIva: c.codiceIvaPredefinito! })) : f.righe,
       })
+    }
     setEsito(null)
   }
 
@@ -105,36 +181,61 @@ export function PaginaNuovaFattura() {
     if (!cliente) return
     setLavoro(true)
     try {
-      const progressivoInvio = prossimoProgressivo(archivio)
-      const dati = { cedente, cliente, fattura: f, progressivoInvio }
-      const problemi = controllaFattura(dati)
+      const fattura: Fattura = {
+        ...f,
+        bollo: p.esenteBollo ? 'no' : f.bollo,
+        senzaDatiPagamento: !p.datiPagamentoXml || undefined,
+        inversioneInAltriDati: p.inversioneContabile === 'altriDatiGestionali' || undefined,
+      }
+      const progressivoInvio = fattura.prefattura ? '' : prossimoProgressivo(archivio)
+      const dati: DatiFattura = { cedente, cliente, fattura, progressivoInvio }
+      const problemi = controllaFattura({ ...dati, progressivoInvio: progressivoInvio || '00001' })
       if (numeroGiaUsato(archivio, f.numero, f.data, f.sezionale))
         problemi.push({ livello: 'errore', campo: 'fattura.numero', messaggio: `Il numero ${f.numero} è già stato usato nel ${f.data.slice(0, 4)} in questo registro.` })
-      if (problemi.some((p) => p.livello === 'errore')) {
+      if (problemi.some((x) => x.livello === 'errore')) {
         setEsito({ tipo: 'problemi', problemi })
         return
       }
-      const r = generaFattura(dati)
-      const v = await window.api.validaXml(r.xml)
-      if (!v.valida) {
-        setEsito({ tipo: 'schema', errori: v.errori })
-        return
+      const opzioni = { esenteBollo: p.esenteBollo }
+      let r = generaFattura(dati, opzioni)
+      const pdfHtml = () => copiaCortesia(dati, r.calcolo, opzioniCortesia(archivio, dati))
+      if (!fattura.prefattura) {
+        if (p.allegaPdf) {
+          const base64 = await window.api.pdfBase64(pdfHtml())
+          r = generaFattura(dati, { ...opzioni, allegatoPdf: { nome: r.nomeFile.replace(/\.xml$/, '.pdf'), base64 } })
+        }
+        const v = await window.api.validaXml(r.xml)
+        if (!v.valida) {
+          setEsito({ tipo: 'schema', errori: v.errori })
+          return
+        }
       }
+      const id = nuovoId()
+      const nomeFile = fattura.prefattura ? `Prefattura_${f.numero.replace(/[^A-Za-z0-9]+/g, '-')}.pdf` : r.nomeFile
       const archiviata: FatturaArchiviata = {
-        id: nuovoId(),
+        id,
         dati,
-        nomeFile: r.nomeFile,
-        xml: r.xml,
+        nomeFile,
+        xml: fattura.prefattura ? '' : r.xml,
         creataIl: new Date().toISOString(),
         totale: formatta(r.calcolo.totale),
         netto: formatta(r.calcolo.netto),
-        scadenze: r.calcolo.netto > 0n && f.tipoDocumento !== 'TD04' ? [scadenzaIniziale(r.calcolo.netto, f.pagamento?.scadenza || f.data)] : [],
+        scadenze:
+          r.calcolo.netto > 0n && f.tipoDocumento !== 'TD04' && !fattura.prefattura
+            ? r.calcolo.rate.filter((x) => x.importo > 0n).map((x) => scadenzaIniziale(x.importo, x.scadenza))
+            : [],
       }
-      const nuovoArchivio = { ...archivio, fatture: [...archivio.fatture, archiviata], ultimoProgressivo: archivio.ultimoProgressivo + 1 }
+      const ddt = (archivio.ddt ?? []).map((d) => (f.ddtIds?.includes(d.id) ? { ...d, fatturaId: id, fatturaNumero: f.numero } : d))
+      const nuovoArchivio: Archivio = {
+        ...archivio,
+        ddt,
+        fatture: [...archivio.fatture, archiviata],
+        ultimoProgressivo: archivio.ultimoProgressivo + (fattura.prefattura ? 0 : 1),
+      }
       await aggiorna(nuovoArchivio)
-      const percorso = await window.api.salvaXml(r.nomeFile, r.xml)
-      setEsito({ tipo: 'ok', nomeFile: r.nomeFile, percorso, dati, calcolo: r.calcolo })
-      setF(fatturaVuota(prossimoNumero(nuovoArchivio, oggi())))
+      const percorso = fattura.prefattura ? await window.api.salvaPdf(pdfHtml(), nomeFile) : await window.api.salvaXml(r.nomeFile, r.xml)
+      setEsito({ tipo: 'ok', nomeFile, percorso, dati, calcolo: r.calcolo })
+      setF(fatturaVuota(nuovoArchivio))
       setClienteId('')
       apriBozza(null)
     } finally {
@@ -143,19 +244,28 @@ export function PaginaNuovaFattura() {
   }
 
   const opzioniIva: [string, string][] = CODICI_IVA.map((c) => [c.codice, c.codice])
+  const conIvaInclusa = !!p.prezziIvaInclusa || f.righe.some((r) => r.ivaInclusa)
+  const modalita: [string, string][] = imp.modalita
+    .filter((m) => m.attiva || m.codice === f.pagamento?.modalita)
+    .map((m) => [m.codice, m.descrizione])
   const clienti = [...archivio.clienti].sort((a, b) => nomeCliente(a).localeCompare(nomeCliente(b)))
 
   return (
     <div className="pagina">
       <h1>Nuova fattura</h1>
 
-      {esito?.tipo === 'ok' && (
+      {esito?.tipo === 'ok' && esito.dati.fattura.prefattura && (
+        <div className="messaggio ok">
+          Prefattura n. {esito.dati.fattura.numero} archiviata ✓ {esito.percorso ? `PDF salvato in ${esito.percorso}.` : ''} Quando il cliente paga, da “Fatture emesse” usa “Trasforma in fattura”.
+        </div>
+      )}
+      {esito?.tipo === 'ok' && !esito.dati.fattura.prefattura && (
         <div className="messaggio ok">
           Fattura creata e valida ✓ File <code>{esito.nomeFile}</code>
           {esito.percorso ? ` salvato in ${esito.percorso}.` : ' archiviata (salvataggio file annullato: puoi rifarlo da “Fatture emesse”).'}
           {' '}Ora puoi caricarla sul portale “Fatture e Corrispettivi” o inviarla con il tuo intermediario.
           <div className="barra-azioni">
-            <button onClick={() => window.api.salvaPdf(copiaCortesia(esito.dati, esito.calcolo), esito.nomeFile.replace(/\.xml$/, '') + '.pdf')}>
+            <button onClick={() => window.api.salvaPdf(copiaCortesia(esito.dati, esito.calcolo, opzioniCortesia(archivio, esito.dati)), esito.nomeFile.replace(/\.xml$/, '') + '.pdf')}>
               Salva copia di cortesia PDF
             </button>
           </div>
@@ -164,8 +274,16 @@ export function PaginaNuovaFattura() {
 
       <Riquadro titolo="Documento">
         <Scelta etichetta="Cliente" valore={clienteId} cambia={scegliCliente} opzioni={clienti.map((c) => [c.id, nomeCliente(c)])} vuota="Scegli un cliente…" largo soloEtichetta />
-        <Scelta etichetta="Tipo documento" valore={f.tipoDocumento} cambia={set('tipoDocumento')} opzioni={TIPI_DOCUMENTO} />
-        {(archivio.sezionali?.length ?? 0) > 0 && (
+        <Scelta
+          etichetta="Tipo documento"
+          valore={f.tipoDitta}
+          cambia={scegliTipo}
+          opzioni={tipiAttivi(imp).map((t): [string, string] => [t.id, `${t.descrizione} (${t.td})`])}
+          vuota={f.tipoDitta ? undefined : `${f.tipoDocumento} – scegli…`}
+          soloEtichetta
+          aiuto={tipo?.prefattura ? 'Documento non fiscale: niente XML, numerazione propria (PF).' : undefined}
+        />
+        {!f.prefattura && (archivio.sezionali?.length ?? 0) > 0 && (
           <Scelta
             etichetta="Registro"
             valore={f.sezionale ?? ''}
@@ -185,11 +303,13 @@ export function PaginaNuovaFattura() {
           cambia={(v) => {
             // Cambiando anno, il numero proposto riparte dalla numerazione di quell'anno.
             const numero = v.slice(0, 4) !== f.data.slice(0, 4) && f.numero === prossimoNumero(archivio, f.data, f.sezionale) ? prossimoNumero(archivio, v, f.sezionale) : f.numero
-            setF({ ...f, data: v, numero })
+            const pagamento = f.pagamento?.condizione ? pagamentoDa(imp, f.pagamento, f.pagamento.condizione, v) : f.pagamento
+            setF({ ...f, data: v, numero, pagamento })
             setEsito(null)
           }}
         />
         <Testo etichetta="Causale" valore={f.causale} cambia={set('causale')} largo segnaposto="Facoltativa" />
+        {f.ddtIds?.length ? <p className="nota largo">Fattura differita: {f.ddtIds.length} DDT verranno segnati come fatturati.</p> : null}
         {(f.tipoDocumento === 'TD04' || f.tipoDocumento === 'TD05') && (
           <>
             <Testo etichetta="Fattura di riferimento (numero)" valore={f.collegata?.numero} cambia={(v) => set('collegata')({ data: '', ...f.collegata, numero: v })} />
@@ -214,6 +334,7 @@ export function PaginaNuovaFattura() {
               </select>
             )}
             <button onClick={aggiungiRiga}>+ Riga vuota</button>
+            <button onClick={aggiungiCommento}>+ Commento</button>
           </div>
         </header>
         {f.righe.length === 0 ? (
@@ -222,18 +343,27 @@ export function PaginaNuovaFattura() {
           <table className="tabella righe">
             <thead>
               <tr>
-                <th>Descrizione</th><th>Q.tà</th><th>U.M.</th><th>Prezzo €</th><th>Sconto %</th><th>Codice IVA</th>
+                <th>Descrizione</th><th>Q.tà</th><th>U.M.</th><th>Prezzo €</th>{conIvaInclusa && <th title="Prezzo IVA inclusa: l'IVA viene scorporata">IVA incl.</th>}<th>Sconto %</th><th>Codice IVA</th>
                 {ritenutaPossibile && <th title="Soggetta a ritenuta">Rit.</th>}
                 <th className="num">Totale</th><th />
               </tr>
             </thead>
             <tbody>
-              {f.righe.map((r, i) => (
+              {f.righe.map((r, i) => r.commento ? (
+                <tr key={i} className="commento">
+                  <td colSpan={6 + (conIvaInclusa ? 1 : 0) + (ritenutaPossibile ? 1 : 0)}>
+                    <input value={r.descrizione} placeholder="Testo del commento (es. estremi DDT)" onChange={(e) => setRiga(i, { descrizione: e.target.value })} />
+                  </td>
+                  <td className="tenue">commento</td>
+                  <td><button className="pericolo" onClick={() => set('righe')(f.righe.filter((_, j) => j !== i))}>✕</button></td>
+                </tr>
+              ) : (
                 <tr key={i}>
                   <td><input value={r.descrizione} onChange={(e) => setRiga(i, { descrizione: e.target.value })} /></td>
                   <td className="stretto"><input value={r.quantita ?? ''} onChange={(e) => setRiga(i, { quantita: e.target.value })} /></td>
                   <td className="stretto"><input value={r.unitaMisura ?? ''} onChange={(e) => setRiga(i, { unitaMisura: e.target.value })} /></td>
                   <td className="medio"><input value={r.prezzoUnitario} onChange={(e) => setRiga(i, { prezzoUnitario: e.target.value })} /></td>
+                  {conIvaInclusa && <td><input type="checkbox" checked={!!r.ivaInclusa} onChange={(e) => setRiga(i, { ivaInclusa: e.target.checked || undefined })} /></td>}
                   <td className="stretto"><input value={r.sconto ?? ''} onChange={(e) => setRiga(i, { sconto: e.target.value })} /></td>
                   <td className="medio">
                     <select value={r.codiceIva} onChange={(e) => setRiga(i, { codiceIva: e.target.value })} title={trovaCodiceIva(r.codiceIva).descrizione}>
@@ -253,27 +383,42 @@ export function PaginaNuovaFattura() {
       </section>
 
       <Riquadro titolo="Pagamento e bollo">
-        <Scelta etichetta="Condizioni" valore={f.pagamento?.condizioni} cambia={(v) => setPag('condizioni')(v)} opzioni={CONDIZIONI_PAGAMENTO} />
-        <Scelta etichetta="Modalità" valore={f.pagamento?.modalita} cambia={setPag('modalita')} opzioni={MODALITA_PAGAMENTO} />
-        <Testo etichetta="Scadenza" tipo="date" valore={f.pagamento?.scadenza} cambia={setPag('scadenza')} />
+        <Scelta
+          etichetta="Condizione di pagamento"
+          valore={f.pagamento?.condizione}
+          cambia={(v) => set('pagamento')(pagamentoDa(imp, f.pagamento, v || undefined, f.data))}
+          opzioni={imp.condizioni.map((c): [string, string] => [c.id, c.descrizione])}
+          vuota="Scadenza manuale"
+          soloEtichetta
+        />
+        <Scelta etichetta="Modalità" valore={f.pagamento?.modalita} cambia={setPag('modalita')} opzioni={modalita} />
+        {f.pagamento?.rate ? (
+          <div className="campo"><span>Rate</span><div>{f.pagamento.rate.map((d) => dataIt(d)).join(' · ')}</div></div>
+        ) : (
+          <Testo etichetta="Scadenza" tipo="date" valore={f.pagamento?.scadenza} cambia={setPag('scadenza')} />
+        )}
+        <Scelta etichetta="Condizioni (XML)" valore={f.pagamento?.condizioni} cambia={(v) => setPag('condizioni')(v)} opzioni={CONDIZIONI_PAGAMENTO} />
         {f.pagamento?.modalita === 'MP05' && (
           <Testo etichetta="IBAN" valore={f.pagamento?.iban ?? cedente.iban} cambia={setPag('iban')} maiuscolo largo />
         )}
-        {cedente.cassa && (
-          <Spunta
-            etichetta={`Applica ${TIPI_CASSA.find(([k]) => k === cedente.cassa!.tipo)?.[1] ?? cedente.cassa.tipo} ${Number(cedente.cassa.aliquota)}%`}
-            valore={f.cassa !== false}
-            cambia={(v) => set('cassa')(v)}
-          />
-        )}
-        {cedente.cassa && (
-          <Spunta
-            etichetta={`Applica ${TIPI_CASSA.find(([k]) => k === cedente.cassa!.tipo)?.[1] ?? cedente.cassa.tipo} ${Number(cedente.cassa.aliquota)}%`}
-            valore={f.cassa !== false}
-            cambia={(v) => set('cassa')(v)}
-          />
-        )}
         <Scelta
+          etichetta="Esigibilità IVA"
+          valore={f.esigibilitaIva ?? 'I'}
+          cambia={(v) => set('esigibilitaIva')(v === 'I' ? undefined : (v as 'D' | 'S'))}
+          opzioni={[['I', 'Immediata'], ['D', 'Differita (IVA per cassa)'], ['S', 'Scissione dei pagamenti (split payment)']]}
+          soloEtichetta
+          aiuto={f.esigibilitaIva === 'D' && !p.ivaPerCassa ? "Usala solo se hai scelto l'IVA per cassa (art. 32-bis D.L. 83/2012)." : undefined}
+        />
+        {cedente.cassa && (
+          <Spunta
+            etichetta={`Applica ${TIPI_CASSA.find(([k]) => k === cedente.cassa!.tipo)?.[1] ?? cedente.cassa.tipo} ${Number(cedente.cassa.aliquota)}%`}
+            valore={f.cassa !== false}
+            cambia={(v) => set('cassa')(v)}
+          />
+        )}
+        {p.esenteBollo ? (
+          <p className="nota largo">Bollo non applicato: la ditta è impostata come esente (Impostazioni).</p>
+        ) : <Scelta
           etichetta="Bollo da 2 €"
           valore={f.bollo ?? 'auto'}
           cambia={(v) => set('bollo')(v as Fattura['bollo'])}
@@ -281,7 +426,7 @@ export function PaginaNuovaFattura() {
           soloEtichetta
           aiuto={calcolo?.motivoBollo}
           largo
-        />
+        />}
       </Riquadro>
 
       {calcolo && calcolo.riepiloghi.some((g) => g.natura) && (
@@ -325,7 +470,10 @@ export function PaginaNuovaFattura() {
                 <tr><td>Ritenuta d'acconto {Number(formatta(calcolo.ritenuta.aliquota))}% su {euro(calcolo.ritenuta.imponibile)}</td><td className="num">− {euro(calcolo.ritenuta.importo)}</td></tr>
               )}
               {calcolo.bollo && <tr className="tenue"><td>Bollo virtuale (assolto da te)</td><td className="num">2,00</td></tr>}
-              <tr className="forte"><td>Netto a pagare{f.pagamento?.scadenza ? ` entro il ${dataIt(f.pagamento.scadenza)}` : ''}</td><td className="num">€ {euro(calcolo.netto)}</td></tr>
+              <tr className="forte"><td>Netto a pagare{calcolo.rate.length === 1 && f.pagamento?.scadenza ? ` entro il ${dataIt(f.pagamento.scadenza)}` : ''}</td><td className="num">€ {euro(calcolo.netto)}</td></tr>
+              {calcolo.rate.length > 1 && calcolo.rate.map((x, i) => (
+                <tr key={'r' + i} className="tenue"><td>Rata {i + 1} al {dataIt(x.scadenza)}</td><td className="num">{euro(x.importo)}</td></tr>
+              ))}
             </tbody>
           </table>
         </section>
@@ -349,9 +497,9 @@ export function PaginaNuovaFattura() {
 
       <div className="barra-azioni">
         <button className="primario" disabled={!cliente || f.righe.length === 0 || lavoro} onClick={crea}>
-          {lavoro ? 'Creo…' : 'Crea fattura XML'}
+          {lavoro ? 'Creo…' : f.prefattura ? 'Crea prefattura PDF' : 'Crea fattura XML'}
         </button>
-        <span className="nota">Progressivo invio: {prossimoProgressivo(archivio)}</span>
+        {!f.prefattura && <span className="nota">Progressivo invio: {prossimoProgressivo(archivio)}{p.allegaPdf ? ' · PDF allegato nell’XML' : ''}</span>}
       </div>
     </div>
   )

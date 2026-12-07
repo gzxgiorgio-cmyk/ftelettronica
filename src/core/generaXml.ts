@@ -1,6 +1,6 @@
 // Generazione del file XML FatturaPA, formato FPR12 (fattura tra privati), schema 1.2.x.
 // L'ordine degli elementi segue esattamente lo schema XSD: non cambiarlo.
-import { Calcolo, calcolaFattura } from './calcoli'
+import { Calcolo, OpzioniCalcolo, calcolaFattura } from './calcoli'
 import { IMPORTO_BOLLO } from './codiciIva'
 import { dec, formatta } from './decimali'
 import { Anagrafica, Cliente, DatiFattura, Indirizzo } from './tipi'
@@ -13,9 +13,24 @@ export interface Risultato {
   calcolo: Calcolo
 }
 
-export function generaFattura(dati: DatiFattura): Risultato {
+export interface OpzioniXml extends OpzioniCalcolo {
+  /** PDF da allegare (base64) con il suo nome file. */
+  allegatoPdf?: { nome: string; base64: string }
+}
+
+// Paesi UE (per la dicitura "Inversione contabile" sui servizi N2.1 verso clienti UE).
+const UE = new Set('AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK'.split(' '))
+
+export function richiedeInversioneContabile(natura: string | undefined, paeseCliente: string | undefined): boolean {
+  if (!natura) return false
+  if (natura.startsWith('N6')) return true
+  return natura === 'N2.1' && !!paeseCliente && paeseCliente !== 'IT' && UE.has(paeseCliente)
+}
+
+export function generaFattura(dati: DatiFattura, opzioni: OpzioniXml = {}): Risultato {
   const { cedente, cliente, fattura } = dati
-  const calcolo = calcolaFattura(cedente, cliente, fattura)
+  const calcolo = calcolaFattura(cedente, cliente, fattura, opzioni)
+  const paeseCliente = cliente.idPaese || cliente.sede.nazione
   const x = new Scrittore()
 
   x.raw('<?xml version="1.0" encoding="UTF-8"?>')
@@ -46,12 +61,29 @@ export function generaFattura(dati: DatiFattura): Risultato {
   x.chiudi('IdFiscaleIVA')
   if (cedente.codiceFiscale) x.el('CodiceFiscale', cedente.codiceFiscale.toUpperCase())
   anagrafica(x, cedente)
+  if (cedente.albo?.nome?.trim()) {
+    x.el('AlboProfessionale', cedente.albo.nome)
+    if (cedente.albo.provincia) x.el('ProvinciaAlbo', cedente.albo.provincia.toUpperCase())
+    if (cedente.albo.numero) x.el('NumeroIscrizioneAlbo', cedente.albo.numero)
+    if (cedente.albo.data) x.el('DataIscrizioneAlbo', cedente.albo.data)
+  }
   x.el('RegimeFiscale', cedente.regimeFiscale)
   x.chiudi('DatiAnagrafici')
   sede(x, cedente.sede)
-  if (cedente.email || cedente.telefono) {
+  const rea = cedente.rea
+  if (rea?.ufficio?.trim() && rea.numero?.trim()) {
+    x.apri('IscrizioneREA')
+    x.el('Ufficio', rea.ufficio.toUpperCase())
+    x.el('NumeroREA', rea.numero)
+    if (rea.capitaleSociale?.trim()) x.el('CapitaleSociale', formatta(dec(rea.capitaleSociale)))
+    if (rea.socioUnico) x.el('SocioUnico', rea.socioUnico)
+    x.el('StatoLiquidazione', rea.inLiquidazione ? 'LS' : 'LN')
+    x.chiudi('IscrizioneREA')
+  }
+  if (cedente.email || cedente.telefono || cedente.fax) {
     x.apri('Contatti')
-    if (cedente.telefono) x.el('Telefono', cedente.telefono)
+    if (cedente.telefono) x.el('Telefono', cedente.telefono.slice(0, 12))
+    if (cedente.fax) x.el('Fax', cedente.fax.slice(0, 12))
     if (cedente.email) x.el('Email', cedente.email)
     x.chiudi('Contatti')
   }
@@ -117,6 +149,21 @@ export function generaFattura(dati: DatiFattura): Risultato {
     if (fattura.collegata.data) x.el('Data', fattura.collegata.data)
     x.chiudi('DatiFattureCollegate')
   }
+  // DatiDDT: un blocco per DDT, con le linee della fattura che ne derivano.
+  const ddt = new Map<string, { numero: string; data: string; linee: number[] }>()
+  for (const r of calcolo.righe) {
+    if (!r.riga.ddt) continue
+    const k = r.riga.ddt.numero + '|' + r.riga.ddt.data
+    if (!ddt.has(k)) ddt.set(k, { ...r.riga.ddt, linee: [] })
+    ddt.get(k)!.linee.push(r.numero)
+  }
+  for (const d of ddt.values()) {
+    x.apri('DatiDDT')
+    x.el('NumeroDDT', d.numero)
+    x.el('DataDDT', d.data)
+    for (const l of d.linee) x.el('RiferimentoNumeroLinea', String(l))
+    x.chiudi('DatiDDT')
+  }
   x.chiudi('DatiGenerali')
 
   x.apri('DatiBeniServizi')
@@ -124,7 +171,7 @@ export function generaFattura(dati: DatiFattura): Risultato {
     x.apri('DettaglioLinee')
     x.el('NumeroLinea', String(r.numero))
     x.el('Descrizione', r.riga.descrizione.slice(0, 1000))
-    if (r.quantita !== undefined) x.el('Quantita', formatta(r.quantita, 2, 8))
+    if (r.quantita !== undefined && !r.riga.commento) x.el('Quantita', formatta(r.quantita, 2, 8))
     if (r.riga.unitaMisura) x.el('UnitaMisura', r.riga.unitaMisura)
     x.el('PrezzoUnitario', formatta(r.prezzoUnitario, 2, 8))
     if (r.sconto) {
@@ -137,6 +184,12 @@ export function generaFattura(dati: DatiFattura): Risultato {
     x.el('AliquotaIVA', formatta(dec(r.codice.aliquota)))
     if (r.ritenuta) x.el('Ritenuta', 'SI')
     if (r.codice.natura) x.el('Natura', r.codice.natura)
+    if (fattura.inversioneInAltriDati && richiedeInversioneContabile(r.codice.natura, paeseCliente)) {
+      x.apri('AltriDatiGestionali')
+      x.el('TipoDato', 'INVCONT')
+      x.el('RiferimentoTesto', 'Inversione contabile')
+      x.chiudi('AltriDatiGestionali')
+    }
     x.chiudi('DettaglioLinee')
   }
   for (const g of calcolo.riepiloghi) {
@@ -146,23 +199,37 @@ export function generaFattura(dati: DatiFattura): Risultato {
     x.el('ImponibileImporto', formatta(g.imponibile))
     x.el('Imposta', formatta(g.imposta))
     if (g.esigibilita) x.el('EsigibilitaIVA', g.esigibilita)
-    if (g.riferimentoNormativo) x.el('RiferimentoNormativo', g.riferimentoNormativo.slice(0, 100))
+    let rif = g.riferimentoNormativo
+    if (!fattura.inversioneInAltriDati && richiedeInversioneContabile(g.natura, paeseCliente) && !/inversione contabile/i.test(rif ?? ''))
+      rif = `Inversione contabile - ${rif ?? ''}`.replace(/ - $/, '')
+    if (rif) x.el('RiferimentoNormativo', rif.slice(0, 100))
     x.chiudi('DatiRiepilogo')
   }
   x.chiudi('DatiBeniServizi')
 
   const pag = fattura.pagamento
-  if (pag) {
+  if (pag && !fattura.senzaDatiPagamento) {
+    const iban = (pag.iban || (['MP05', 'MP12', 'MP19', 'MP20', 'MP21'].includes(pag.modalita) ? cedente.iban : '') || '').replace(/\s+/g, '').toUpperCase()
     x.apri('DatiPagamento')
-    x.el('CondizioniPagamento', pag.condizioni)
-    x.apri('DettaglioPagamento')
-    x.el('ModalitaPagamento', pag.modalita)
-    if (pag.scadenza) x.el('DataScadenzaPagamento', pag.scadenza)
-    x.el('ImportoPagamento', formatta(calcolo.netto))
-    const iban = (pag.iban || (pag.modalita === 'MP05' ? cedente.iban : '') || '').replace(/\s+/g, '').toUpperCase()
-    if (iban) x.el('IBAN', iban)
-    x.chiudi('DettaglioPagamento')
+    x.el('CondizioniPagamento', calcolo.rate.length > 1 ? 'TP01' : pag.condizioni)
+    for (const rata of calcolo.rate) {
+      x.apri('DettaglioPagamento')
+      x.el('ModalitaPagamento', pag.modalita)
+      x.el('DataScadenzaPagamento', rata.scadenza)
+      x.el('ImportoPagamento', formatta(rata.importo))
+      if (iban && pag.modalita !== 'MP12') x.el('IBAN', iban)
+      x.chiudi('DettaglioPagamento')
+    }
     x.chiudi('DatiPagamento')
+  }
+
+  if (opzioni.allegatoPdf) {
+    x.apri('Allegati')
+    x.el('NomeAttachment', opzioni.allegatoPdf.nome.slice(0, 60))
+    x.el('FormatoAttachment', 'PDF')
+    x.el('DescrizioneAttachment', 'Copia di cortesia')
+    x.el('Attachment', opzioni.allegatoPdf.base64)
+    x.chiudi('Allegati')
   }
 
   x.chiudi('FatturaElettronicaBody')

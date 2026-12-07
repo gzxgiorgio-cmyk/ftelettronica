@@ -29,18 +29,18 @@ export function scadenzaIniziale(netto: Dec, data: string): Scadenza {
 }
 
 /** Registra un incasso parziale. Se copre tutto il residuo, la scadenza risulta chiusa. */
-export function registraIncasso(s: Scadenza, importo: string, data: string, nota?: string): Scadenza {
+export function registraIncasso(s: Scadenza, importo: string, data: string, nota?: string, conto?: string): Scadenza {
   const v = dec(importo)
   if (v <= 0n) throw new Error("L'importo incassato deve essere maggiore di zero.")
   if (v > residuo(s)) throw new Error(`L'importo supera il residuo di ${formatta(residuo(s))} euro.`)
-  const inc: Incasso = { id: nuovoId(), data, importo: formatta(v), nota }
+  const inc: Incasso = { id: nuovoId(), data, importo: formatta(v), nota, conto }
   return { ...s, incassi: [...s.incassi, inc] }
 }
 
 /** Chiusura totale con il flag: registra come incassato tutto il residuo. */
-export function chiudiPerIntero(s: Scadenza, data: string): Scadenza {
+export function chiudiPerIntero(s: Scadenza, data: string, conto?: string): Scadenza {
   const r = residuo(s)
-  const conIncasso = r > 0n ? registraIncasso(s, formatta(r), data, 'Saldo') : s
+  const conIncasso = r > 0n ? registraIncasso(s, formatta(r), data, 'Saldo', conto) : s
   return { ...conIncasso, chiusaManualmente: true }
 }
 
