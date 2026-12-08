@@ -4,10 +4,11 @@ import { CODICI_IVA } from '../../../core/codiciIva'
 import { stampaDdt } from '../../../core/copiaCortesia'
 import { Ddt, bozzaDifferita, ddtDaFatturare, prossimoNumeroDdt } from '../../../core/ddt'
 import { dec, euro, totaleRiga } from '../../../core/decimali'
-import { Riga } from '../../../core/tipi'
+import { Articolo, Riga } from '../../../core/tipi'
 import { dataIt, fineMese, impostazioniDi, nomeCliente, oggi, pagamentoPerCliente, useArchivio } from '../archivio'
 import { Riquadro, Scelta, Testo } from '../campi'
 import { BottoneIcona } from '../icone'
+import { CampoCodiceArticolo } from '../codiceArticolo'
 
 const CAUSALI = ['Vendita', 'Conto visione', 'Conto lavorazione', 'Reso', 'Riparazione', 'Omaggio', 'Comodato']
 
@@ -160,13 +161,12 @@ function ModuloDdt(p: { ddt: Ddt; salva: (d: Ddt) => void; annulla: () => void }
   const codiceDefault = () => cliente?.codiceIvaPredefinito || '22-ORD'
   const clienti = [...archivio.clienti].sort((a, b) => nomeCliente(a).localeCompare(nomeCliente(b)))
 
+  const rigaDaArticolo = (a: Articolo): Riga => (
+    { codiceArticolo: a.codice, descrizione: a.descrizione, quantita: '1', unitaMisura: a.unitaMisura, prezzoUnitario: a.prezzo, codiceIva: cliente?.codiceIvaPredefinito || a.codiceIva, contoRicavo: a.contoRicavo, ritenuta: a.soggettoRitenuta }
+  )
   const aggiungiArticolo = (id: string) => {
     const a = archivio.articoli.find((x) => x.id === id)
-    if (!a) return
-    set('righe')([
-      ...d.righe,
-      { codiceArticolo: a.codice, descrizione: a.descrizione, quantita: '1', unitaMisura: a.unitaMisura, prezzoUnitario: a.prezzo, codiceIva: cliente?.codiceIvaPredefinito || a.codiceIva, contoRicavo: a.contoRicavo, ritenuta: a.soggettoRitenuta },
-    ])
+    if (a) set('righe')([...d.righe, rigaDaArticolo(a)])
   }
   const conferma = () => {
     if (!cliente) return setErrore('Scegli il cliente.')
@@ -232,7 +232,15 @@ function ModuloDdt(p: { ddt: Ddt; salva: (d: Ddt) => void; annulla: () => void }
             <tbody>
               {d.righe.map((r, i) => (
                 <tr key={i}>
-                  <td className="medio"><input value={r.codiceArticolo ?? ''} onChange={(e) => setRiga(i, { codiceArticolo: e.target.value || undefined })} /></td>
+                  <td className="medio">
+                    <CampoCodiceArticolo
+                      id={`d${i}`}
+                      valore={r.codiceArticolo}
+                      articoli={archivio.articoli}
+                      cambia={(c) => setRiga(i, { codiceArticolo: c })}
+                      scegli={(a) => setRiga(i, { ...rigaDaArticolo(a), quantita: r.quantita || '1' })}
+                    />
+                  </td>
                   <td><input value={r.descrizione} onChange={(e) => setRiga(i, { descrizione: e.target.value })} /></td>
                   <td className="stretto"><input value={r.quantita ?? ''} onChange={(e) => setRiga(i, { quantita: e.target.value })} /></td>
                   <td className="stretto"><input value={r.unitaMisura ?? ''} onChange={(e) => setRiga(i, { unitaMisura: e.target.value })} /></td>

@@ -2,14 +2,79 @@ import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { Archivio, archivioVuoto } from '../core/archivio'
+import { RegistroAziende, aggiornaNome, aggiungiAzienda, archivioNuovaAzienda, attivaAzienda, nomeDaArchivio, registroIniziale, rimuoviAzienda } from '../core/aziende'
+import { RegistroUtenti, Utente, accedi, aggiungiUtente, aziendeDi, eliminaUtente, modificaUtente, modificaUtenteUltima, pubblico, puoVedere, togliAzienda, verificaPassword } from '../core/utenti'
 import { completaImpostazioni } from '../core/impostazioni'
 import { validaXsd } from '../core/validazione'
 
 const cartellaSchemi = app.isPackaged ? join(process.resourcesPath, 'xsd') : join(__dirname, '../../resources/xsd')
-const fileArchivio = () => join(app.getPath('userData'), 'archivio.json')
+const cartellaDati = () => app.getPath('userData')
+const fileRegistro = () => join(cartellaDati(), 'aziende.json')
 
-function caricaArchivio(): Archivio {
-  const f = fileArchivio()
+function scriviAtomico(f: string, testo: string) {
+  mkdirSync(dirname(f), { recursive: true })
+  const tmp = f + '.tmp'
+  writeFileSync(tmp, testo, 'utf8')
+  renameSync(tmp, f)
+}
+
+let registro: RegistroAziende | null = null
+function leggiRegistro(): RegistroAziende {
+  if (registro) return registro
+  if (existsSync(fileRegistro())) registro = JSON.parse(readFileSync(fileRegistro(), 'utf8')) as RegistroAziende
+  else {
+    // Prima apertura dopo l'aggiornamento: i dati esistenti diventano la prima azienda.
+    const vecchio = join(cartellaDati(), 'archivio.json')
+    const nome = existsSync(vecchio) ? nomeDaArchivio(JSON.parse(readFileSync(vecchio, 'utf8'))) : undefined
+    registro = registroIniziale(nome)
+  }
+  return registro
+}
+function salvaRegistro(r: RegistroAziende) {
+  registro = r
+  scriviAtomico(fileRegistro(), JSON.stringify(r, null, 2))
+}
+
+// ---------------- Utenti e sessione ----------------
+const fileUtenti = () => join(cartellaDati(), 'utenti.json')
+let registroUtenti: RegistroUtenti | null = null
+function leggiUtenti(): RegistroUtenti {
+  if (!registroUtenti) registroUtenti = existsSync(fileUtenti()) ? (JSON.parse(readFileSync(fileUtenti(), 'utf8')) as RegistroUtenti) : { utenti: [] }
+  return registroUtenti
+}
+function salvaUtenti(r: RegistroUtenti) {
+  registroUtenti = r
+  scriviAtomico(fileUtenti(), JSON.stringify(r, null, 2))
+}
+
+/** Utente che ha fatto l'accesso in questa finestra. Senza accesso nessun dato è leggibile. */
+let sessione: string | null = null
+function utente(): Utente {
+  const u = sessione ? leggiUtenti().utenti.find((x) => x.id === sessione) : undefined
+  if (!u) throw new Error('Accesso richiesto.')
+  return u
+}
+function amministratore(): Utente {
+  const u = utente()
+  if (!u.amministratore) throw new Error("Solo l'amministratore può farlo.")
+  return u
+}
+const vista = () => aziendeDi(utente(), leggiRegistro())
+function idAttiva(): string {
+  const v = vista()
+  if (!v.attiva) throw new Error('Nessuna azienda assegnata a questo utente.')
+  return v.attiva
+}
+
+const fileArchivio = (id = idAttiva()) => {
+  if (!puoVedere(utente(), id)) throw new Error('Azienda non disponibile per questo utente.')
+  const v = leggiRegistro().elenco.find((x) => x.id === id)
+  if (!v) throw new Error('Azienda non trovata.')
+  return join(cartellaDati(), v.file)
+}
+
+function caricaArchivio(id?: string): Archivio {
+  const f = fileArchivio(id)
   if (!existsSync(f)) return completa(archivioVuoto())
   return completa({ ...archivioVuoto(), ...JSON.parse(readFileSync(f, 'utf8')) })
 }
@@ -29,8 +94,10 @@ async function htmlInPdf(html: string): Promise<Buffer> {
   }
 }
 
-function salvaArchivio(a: Archivio) {
-  const f = fileArchivio()
+function salvaArchivio(a: Archivio, id = idAttiva()) {
+  const f = fileArchivio(id)
+  const r = aggiornaNome(leggiRegistro(), id, a)
+  if (r !== registro || !existsSync(fileRegistro())) salvaRegistro(r)
   mkdirSync(dirname(f), { recursive: true })
   // Scrittura atomica: prima un file temporaneo, poi rinomina. Una copia del precedente resta in .bak.
   const tmp = f + '.tmp'
@@ -39,16 +106,105 @@ function salvaArchivio(a: Archivio) {
   renameSync(tmp, f)
 }
 
+const attesa = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+ipcMain.handle('sessione:stato', () => {
+  const u = sessione ? leggiUtenti().utenti.find((x) => x.id === sessione) : undefined
+  return { primoAvvio: leggiUtenti().utenti.length === 0, utente: u ? pubblico(u) : null }
+})
+ipcMain.handle('sessione:primo', (_e, nome: string, password: string) => {
+  if (leggiUtenti().utenti.length > 0) throw new Error("L'amministratore esiste già: accedi con il tuo utente.")
+  const { registro: r, utente: u } = aggiungiUtente(leggiUtenti(), { nome, password, amministratore: true, aziende: [] })
+  salvaUtenti(r)
+  if (!existsSync(fileRegistro())) salvaRegistro(leggiRegistro())
+  sessione = u.id
+  return pubblico(u)
+})
+ipcMain.handle('sessione:accedi', async (_e, nome: string, password: string) => {
+  try {
+    const u = accedi(leggiUtenti(), nome, password)
+    sessione = u.id
+    return pubblico(u)
+  } catch (err) {
+    await attesa(600) // rallenta i tentativi a raffica
+    throw err
+  }
+})
+ipcMain.handle('sessione:esci', () => {
+  sessione = null
+})
+ipcMain.handle('sessione:password', (_e, vecchia: string, nuova: string) => {
+  const u = utente()
+  if (!verificaPassword(u, vecchia)) throw new Error('La password attuale non è corretta.')
+  salvaUtenti(modificaUtente(leggiUtenti(), u.id, { password: nuova }))
+})
+
+ipcMain.handle('utenti:elenco', () => {
+  amministratore()
+  return leggiUtenti().utenti.map(pubblico)
+})
+ipcMain.handle('utenti:salva', (_e, d: { id?: string; nome: string; password?: string; amministratore: boolean; aziende: string[] }) => {
+  amministratore()
+  const r = d.id
+    ? modificaUtente(leggiUtenti(), d.id, d)
+    : aggiungiUtente(leggiUtenti(), { nome: d.nome, password: d.password ?? '', amministratore: d.amministratore, aziende: d.aziende }).registro
+  salvaUtenti(r)
+  return r.utenti.map(pubblico)
+})
+ipcMain.handle('utenti:elimina', (_e, id: string) => {
+  const io = amministratore()
+  const r = eliminaUtente(leggiUtenti(), id, io.id)
+  salvaUtenti(r)
+  return r.utenti.map(pubblico)
+})
+
 ipcMain.handle('archivio:carica', () => caricaArchivio())
 ipcMain.handle('archivio:salva', (_e, a: Archivio) => salvaArchivio(a))
 ipcMain.handle('archivio:cartella', () => shell.showItemInFolder(fileArchivio()))
+
+ipcMain.handle('aziende:elenco', () => vista())
+ipcMain.handle('aziende:attiva', (_e, id: string) => {
+  const u = utente()
+  if (!puoVedere(u, id)) throw new Error('Azienda non disponibile per questo utente.')
+  salvaRegistro(attivaAzienda(leggiRegistro(), id))
+  salvaUtenti(modificaUtenteUltima(leggiUtenti(), u.id, id))
+  return { registro: vista(), archivio: caricaArchivio(id) }
+})
+ipcMain.handle('aziende:nuova', (_e, nome: string, copiaImpostazioni: boolean, copiaArticoli: boolean) => {
+  const u = utente()
+  const attuale = vista().attiva ? caricaArchivio() : null
+  const { registro: r, voce } = aggiungiAzienda(leggiRegistro(), nome)
+  salvaRegistro(r)
+  // Chi crea l'azienda la vede; l'amministratore le vede già tutte.
+  let ru = modificaUtenteUltima(leggiUtenti(), u.id, voce.id)
+  if (!u.amministratore) ru = modificaUtente(ru, u.id, { aziende: [...u.aziende, voce.id] })
+  salvaUtenti(ru)
+  const a = completa(archivioNuovaAzienda(attuale, copiaImpostazioni, copiaArticoli))
+  salvaArchivio(a, voce.id)
+  return { registro: vista(), archivio: a }
+})
+ipcMain.handle('aziende:elimina', (_e, id: string) => {
+  amministratore()
+  const f = fileArchivio(id)
+  const r = rimuoviAzienda(leggiRegistro(), id)
+  // Non si cancella nulla: l'archivio finisce in "aziende-eliminate" e si può recuperare.
+  if (existsSync(f)) {
+    const dest = join(cartellaDati(), 'aziende-eliminate', `${id}-${new Date().toISOString().slice(0, 10)}`)
+    mkdirSync(dest, { recursive: true })
+    renameSync(f, join(dest, 'archivio.json'))
+    if (existsSync(f + '.bak')) renameSync(f + '.bak', join(dest, 'archivio.json.bak'))
+  }
+  salvaRegistro(r)
+  salvaUtenti(togliAzienda(leggiUtenti(), id))
+  return { registro: vista(), archivio: caricaArchivio() }
+})
 
 ipcMain.handle('archivio:esporta', async (e) => {
   const win = BrowserWindow.fromWebContents(e.sender)!
   const oggi = new Date().toISOString().slice(0, 10)
   const r = await dialog.showSaveDialog(win, {
     title: 'Esporta backup',
-    defaultPath: `ftelettronica-backup-${oggi}.json`,
+    defaultPath: `ftelettronica-${(leggiRegistro().elenco.find((v) => v.id === idAttiva())?.nome ?? 'azienda').replace(/[^\w-]+/g, '_').slice(0, 40)}-backup-${oggi}.json`,
     filters: [{ name: 'Backup', extensions: ['json'] }],
   })
   if (r.canceled || !r.filePath) return false

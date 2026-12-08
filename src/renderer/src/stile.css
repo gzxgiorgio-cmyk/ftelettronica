@@ -263,3 +263,58 @@ button.ico.con-testo { padding: 0 12px 0 10px; }
 .icone-duotono button.ico.pericolo svg path { fill: rgba(220, 38, 38, .14); }
 .icone-duotono button.ico.con-campi { background: #bcd2ff; }
 .icone-duotono button.ico.primario svg path { fill: rgba(255, 255, 255, .22); }
+
+/* ---------------- Selettore aziende ---------------- */
+.selettore-aziende { position: relative; margin: 0 4px 16px; }
+.azienda-attiva { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; text-align: left;
+  background: rgba(255, 255, 255, .06) !important; border: 1px solid rgba(147, 197, 253, .25) !important; color: #e2e8f0 !important; border-radius: 10px; }
+.azienda-attiva:hover { background: rgba(255, 255, 255, .12) !important; }
+.azienda-attiva .icona { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; border-radius: 8px; background: #2563eb; color: #fff; flex: none; }
+.azienda-attiva .nome-azienda { flex: 1; min-width: 0; font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.azienda-attiva .nome-azienda small { display: block; font-weight: 400; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #93c5fd; }
+.tendina-aziende { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 20; background: #fff; border-radius: 10px; padding: 6px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, .35); }
+.tendina-aziende button { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 7px 8px; text-align: left; color: #1e293b; font-size: 13px; }
+.tendina-aziende button:hover { background: #eff5ff; }
+.tendina-aziende button.attiva { color: #1d4ed8; font-weight: 600; }
+.tendina-aziende button svg { color: #2563eb; flex: none; }
+.tendina-aziende .nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tendina-aziende .iniziale { display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 6px; background: #e6efff; color: #1d4ed8; font-weight: 700; font-size: 11px; flex: none; }
+.tendina-aziende hr { border: 0; border-top: 1px solid #e5e9f0; margin: 4px 2px; }
+.etichetta.ok { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #e6efff; color: #1d4ed8; font-size: 12px; font-weight: 600; }
+
+/* ---------------- Accesso e utente ---------------- */
+.schermata-accesso { min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 20% 10%, #1e3a8a 0, transparent 45%), linear-gradient(160deg, #0f172a, #172554); }
+.scheda-accesso { width: 380px; background: #fff; border-radius: 16px; padding: 28px 28px 22px; display: flex; flex-direction: column; gap: 12px;
+  box-shadow: 0 24px 60px rgba(2, 6, 23, .45); }
+.scheda-accesso h2 { margin: 6px 0 0; font-size: 20px; }
+.scheda-accesso .nota { margin: 0; }
+.scheda-accesso .campo input { width: 100%; }
+.scheda-accesso button[type=submit] { width: 100%; height: 40px; margin-top: 4px; }
+.scheda-accesso .barra-azioni button[type=submit] { width: auto; }
+.logo-accesso { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; line-height: 1.15; color: #0f172a; }
+.logo-accesso small { display: block; font-weight: 400; font-size: 11px; color: #64748b; }
+.menu-utente { margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(147, 197, 253, .15); }
+.utente-collegato { display: flex; align-items: center; gap: 8px; padding: 6px 4px 0; }
+.utente-collegato .avatar { width: 30px; height: 30px; border-radius: 50%; background: #2563eb; color: #fff; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.utente-collegato .chi { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: #e2e8f0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.utente-collegato .chi small { display: block; font-weight: 400; font-size: 11px; color: #93c5fd; }
+.menu .ico-menu { width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 1px solid transparent; color: #cbd5e1; }
+.menu .ico-menu:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.cambio-password { display: flex; flex-direction: column; gap: 6px; padding: 8px; margin-bottom: 8px; background: rgba(255, 255, 255, .06); border-radius: 10px; }
+.cambio-password input { width: 100%; font-size: 12.5px; }
+.cambio-password small { color: #bfdbfe; }
+.cambio-password div { display: flex; gap: 6px; }
+.cambio-password button { padding: 4px 10px; font-size: 12px; }
+.elenco-spunte { display: flex; flex-direction: column; gap: 4px; }
+
+/* Menu più compatto: con Aziende, Utenti e l'utente in fondo deve stare in una schermata */
+.menu { padding-top: 14px; padding-bottom: 12px; }
+.menu .logo { padding-bottom: 12px; }
+.selettore-aziende { margin-bottom: 8px; }
+.gruppo-menu { gap: 1px; margin-bottom: 4px; }
+.titolo-gruppo { padding: 5px 10px 3px; }
+.menu .gruppo-menu button { padding: 4px 10px; font-size: 13.5px; }
+.menu .gruppo-menu button .icona { width: 26px; height: 26px; }
+.intera { grid-column: 1 / -1; }

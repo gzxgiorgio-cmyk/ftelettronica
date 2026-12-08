@@ -214,3 +214,13 @@ describe('copia di cortesia', () => {
     expect(html).toContain('priva di valore fiscale')
   })
 })
+
+describe('codice articolo nelle righe', () => {
+  it('va in CodiceArticolo (INTERNO) prima della descrizione e resta valido', async () => {
+    const d = base()
+    d.fattura.righe[0].codiceArticolo = 'VT-M8'
+    const { xml } = generaFattura(d)
+    expect(xml).toMatch(/<NumeroLinea>1<\/NumeroLinea>\s*<CodiceArticolo>\s*<CodiceTipo>INTERNO<\/CodiceTipo>\s*<CodiceValore>VT-M8<\/CodiceValore>\s*<\/CodiceArticolo>\s*<Descrizione>/)
+    expect((await valida(xml)).valida).toBe(true)
+  })
+})

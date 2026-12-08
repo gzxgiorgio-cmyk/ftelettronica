@@ -1,5 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { Archivio } from '../../core/archivio'
+import type { RegistroAziende } from '../../core/aziende'
+import type { UtentePubblico } from '../../core/utenti'
 import type { Cliente, DatiFattura, Fattura, Pagamento } from '../../core/tipi'
 import type { OpzioniCortesia } from '../../core/copiaCortesia'
 import { completaImpostazioni, dateScadenza, Impostazioni, NOTA_BOLLO_PREDEFINITA, notaPdf } from '../../core/impostazioni'
@@ -17,6 +19,11 @@ interface Ctx {
   vai: (p: Pagina) => void
   bozza: Bozza | null
   apriBozza: (b: Bozza | null) => void
+  aziende: RegistroAziende
+  /** Dopo aver cambiato, creato o eliminato un'azienda: nuovo elenco e archivio dell'azienda attiva. */
+  passaAzienda: (r: RegistroAziende, a: Archivio) => void
+  utente: UtentePubblico
+  esci: () => Promise<void>
 }
 
 export const ArchivioContext = createContext<Ctx>(null as unknown as Ctx)

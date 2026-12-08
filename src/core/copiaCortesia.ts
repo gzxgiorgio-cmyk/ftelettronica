@@ -47,6 +47,7 @@ function stile(colore: string) {
   tr.commento td { font-style: italic; color: #4a5263; background: #f6f7f9; }
   .n { text-align: right; white-space: nowrap; }
   th.n { text-align: right; }
+  .cod { color: #64748b; font-size: 0.92em; margin-right: 4px; }
   .sotto { display: flex; gap: 10mm; align-items: flex-start; }
   .sotto > div { flex: 1; }
   .totali td { border: 0; padding: 1mm 2mm; }
@@ -81,7 +82,7 @@ export function copiaCortesia(dati: DatiFattura, c: Calcolo, o: OpzioniCortesia 
   const righe = c.righe
     .map(
       (r) => r.riga.commento ? `<tr class="commento"><td colspan="6">${esc(r.riga.descrizione)}</td></tr>` : `<tr>
-        <td>${esc(r.riga.descrizione)}</td>
+        <td>${r.riga.codiceArticolo ? `<span class="cod">${esc(r.riga.codiceArticolo)}</span> ` : ''}${esc(r.riga.descrizione)}</td>
         <td class="n">${qta(r.quantita)} ${esc(r.riga.unitaMisura)}</td>
         <td class="n">${euro(r.prezzoUnitario)}</td>
         <td class="n">${r.sconto ? formatta(r.sconto, 0, 2).replace('.', ',') + '%' : ''}</td>

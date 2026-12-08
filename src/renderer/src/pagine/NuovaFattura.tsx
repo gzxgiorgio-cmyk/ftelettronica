@@ -9,11 +9,12 @@ import { Impostazioni, TipoDocumentoDitta, dateScadenza } from '../../../core/im
 import { generaFattura } from '../../../core/generaXml'
 import { copiaCortesia } from '../../../core/copiaCortesia'
 import { scadenzaIniziale } from '../../../core/scadenze'
-import { DatiFattura, Fattura, Pagamento, Riga } from '../../../core/tipi'
+import { Articolo, DatiFattura, Fattura, Pagamento, Riga } from '../../../core/tipi'
 import type { ErroreValidazione } from '../../../core/validazione'
 import { aggiungiGiorni, dataIt, impostazioniDi, nomeCliente, oggi, opzioniCortesia, useArchivio } from '../archivio'
 import { Riquadro, Scelta, Spunta, Testo } from '../campi'
 import { BottoneIcona } from '../icone'
+import { CampoCodiceArticolo } from '../codiceArticolo'
 import { EditorCampiAvanzati, useSchema } from '../campiAvanzati'
 import { unisciCampi } from '../../../core/campiAvanzati'
 
@@ -140,14 +141,10 @@ export function PaginaNuovaFattura() {
   const aggiungiRiga = () =>
     set('righe')([...f.righe, { descrizione: '', quantita: '1', prezzoUnitario: '', codiceIva: codiceDefault(), ivaInclusa: p.prezziIvaInclusa || undefined }])
   const aggiungiCommento = () => set('righe')([...f.righe, { descrizione: '', prezzoUnitario: '0', codiceIva: f.righe[0]?.codiceIva ?? codiceDefault(), commento: true }])
-  const aggiungiArticolo = (id: string) => {
-    const a = archivio.articoli.find((x) => x.id === id)
-    if (!a) return
+  const rigaDaArticolo = (a: Articolo): Riga => {
     const dalCliente = cliente?.codiceIvaPredefinito
     const codiceIva = margine ? '00-MARG' : p.prioritaCodiceIva === 'articolo' ? a.codiceIva || dalCliente! : dalCliente || a.codiceIva
-    set('righe')([
-      ...f.righe,
-      {
+    return {
         codiceArticolo: a.codice,
         descrizione: a.descrizione,
         quantita: '1',
@@ -157,8 +154,11 @@ export function PaginaNuovaFattura() {
         ritenuta: a.soggettoRitenuta ?? true,
         contoRicavo: a.contoRicavo,
         ivaInclusa: p.prezziIvaInclusa || undefined,
-      },
-    ])
+    }
+  }
+  const aggiungiArticolo = (id: string) => {
+    const a = archivio.articoli.find((x) => x.id === id)
+    if (a) set('righe')([...f.righe, rigaDaArticolo(a)])
   }
   const scegliTipo = (id: string) => {
     const t = imp.tipiDocumento.find((x) => x.id === id)
@@ -360,7 +360,7 @@ export function PaginaNuovaFattura() {
           <table className="tabella righe">
             <thead>
               <tr>
-                <th>Descrizione</th><th>Q.tà</th><th>U.M.</th><th>Prezzo €</th>{conIvaInclusa && <th title="Prezzo IVA inclusa: l'IVA viene scorporata">IVA incl.</th>}<th>Sconto %</th><th>Codice IVA</th>
+                <th>Codice</th><th>Descrizione</th><th>Q.tà</th><th>U.M.</th><th>Prezzo €</th>{conIvaInclusa && <th title="Prezzo IVA inclusa: l'IVA viene scorporata">IVA incl.</th>}<th>Sconto %</th><th>Codice IVA</th>
                 {ritenutaPossibile && <th title="Soggetta a ritenuta">Rit.</th>}
                 <th className="num">Totale</th><th />
               </tr>
@@ -368,7 +368,7 @@ export function PaginaNuovaFattura() {
             <tbody>
               {f.righe.map((r, i) => r.commento ? (
                 <tr key={i} className="commento">
-                  <td colSpan={6 + (conIvaInclusa ? 1 : 0) + (ritenutaPossibile ? 1 : 0)}>
+                  <td colSpan={7 + (conIvaInclusa ? 1 : 0) + (ritenutaPossibile ? 1 : 0)}>
                     <input value={r.descrizione} placeholder="Testo del commento (es. estremi DDT)" onChange={(e) => setRiga(i, { descrizione: e.target.value })} />
                   </td>
                   <td className="tenue">commento</td>
@@ -377,6 +377,15 @@ export function PaginaNuovaFattura() {
               ) : (
                 <Fragment key={i}>
                 <tr>
+                  <td className="medio">
+                    <CampoCodiceArticolo
+                      id={`f${i}`}
+                      valore={r.codiceArticolo}
+                      articoli={archivio.articoli}
+                      cambia={(c) => setRiga(i, { codiceArticolo: c })}
+                      scegli={(a) => setRiga(i, { ...rigaDaArticolo(a), quantita: r.quantita || '1', sconto: r.sconto })}
+                    />
+                  </td>
                   <td><input value={r.descrizione} onChange={(e) => setRiga(i, { descrizione: e.target.value })} /></td>
                   <td className="stretto"><input value={r.quantita ?? ''} onChange={(e) => setRiga(i, { quantita: e.target.value })} /></td>
                   <td className="stretto"><input value={r.unitaMisura ?? ''} onChange={(e) => setRiga(i, { unitaMisura: e.target.value })} /></td>

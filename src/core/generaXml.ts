@@ -173,6 +173,13 @@ export function generaFattura(dati: DatiFattura, opzioni: OpzioniXml = {}): Risu
   for (const r of calcolo.righe) {
     x.apri('DettaglioLinee')
     x.el('NumeroLinea', String(r.numero))
+    const codiceArt = r.riga.codiceArticolo?.trim()
+    if (codiceArt && !r.riga.commento) {
+      x.apri('CodiceArticolo')
+      x.el('CodiceTipo', 'INTERNO')
+      x.el('CodiceValore', codiceArt.slice(0, 35))
+      x.chiudi('CodiceArticolo')
+    }
     x.el('Descrizione', r.riga.descrizione.slice(0, 1000))
     if (r.quantita !== undefined && !r.riga.commento) x.el('Quantita', formatta(r.quantita, 2, 8))
     if (r.riga.unitaMisura) x.el('UnitaMisura', r.riga.unitaMisura)

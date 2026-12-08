@@ -165,12 +165,12 @@ export function PaginaMieiDati() {
       <Numerazione />
 
       <Riquadro titolo="Backup">
-        <p className="nota largo">Tutti i dati (clienti, articoli, fatture, scadenze) stanno in un file sul tuo computer. Fai un backup ogni tanto.</p>
+        <p className="nota largo">I dati di questa azienda (clienti, articoli, fatture, scadenze) stanno in un file sul tuo computer. Il backup riguarda solo l’azienda in uso: fanne uno ogni tanto per ciascuna.</p>
         <div className="barra-azioni largo">
           <BottoneIcona icona="pdf" titolo="Esporta backup" testo="Esporta backup…" onClick={() => window.api.esportaBackup()} />
           <button
             onClick={async () => {
-              if (!confirm('Importare un backup sostituisce tutti i dati attuali. Continuare?')) return
+              if (!confirm('Importare un backup sostituisce tutti i dati dell’azienda in uso. Continuare?')) return
               const a = await window.api.importaBackup()
               if (a) location.reload()
             }}

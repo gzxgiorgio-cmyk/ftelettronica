@@ -7,6 +7,10 @@ import { PaginaClienti } from './pagine/Clienti'
 import { PaginaCodiciIva } from './pagine/CodiciIva'
 import { PaginaDdt } from './pagine/Ddt'
 import { PaginaImpostazioni } from './pagine/Impostazioni'
+import { PaginaAziende, SelettoreAziende } from './pagine/Aziende'
+import type { RegistroAziende } from '../../core/aziende'
+import type { UtentePubblico } from '../../core/utenti'
+import { MenuUtente, PaginaUtenti, SchermataAccesso, SchermataSenzaAziende } from './pagine/Utenti'
 import { PaginaIncassi } from './pagine/Incassi'
 import { PaginaFatture } from './pagine/Fatture'
 import { PaginaImporta } from './pagine/Importa'
@@ -27,6 +31,8 @@ const PAGINE = {
   codici: { titolo: 'Codici IVA', gruppo: 'Configurazione', colore: '#2563eb' },
   dati: { titolo: 'I miei dati', gruppo: 'Configurazione', colore: '#2563eb' },
   impostazioni: { titolo: 'Impostazioni', gruppo: 'Configurazione', colore: '#2563eb' },
+  aziende: { titolo: 'Aziende', gruppo: 'Configurazione', colore: '#2563eb' },
+  utenti: { titolo: 'Utenti', gruppo: 'Configurazione', colore: '#2563eb' },
 } as const
 export type Pagina = keyof typeof PAGINE
 
@@ -35,23 +41,52 @@ export function App() {
   const [pagina, setPagina] = useState<Pagina>('nuova')
   const [bozza, setBozza] = useState<Bozza | null>(null)
   const [nBozza, setNBozza] = useState(0)
+  const [aziende, setAziende] = useState<RegistroAziende | null>(null)
+  const [stato, setStato] = useState<{ primoAvvio: boolean; utente: UtentePubblico | null } | null>(null)
+
+  const apri = async (u: UtentePubblico) => {
+    const r = await window.api.aziende()
+    const a = r.attiva ? await window.api.carica() : null
+    setAziende(r)
+    setArchivio(a)
+    setStato({ primoAvvio: false, utente: u })
+    setPagina(a && !a.cedente ? 'dati' : 'nuova')
+  }
 
   useEffect(() => {
-    window.api.carica().then((a) => {
-      setArchivio(a)
-      if (!a.cedente) setPagina('dati')
-    })
+    window.api.stato().then((st) => (st.utente ? apri(st.utente) : setStato(st)))
   }, [])
 
-  if (!archivio) return <div className="caricamento">Caricamento…</div>
+  const esci = async () => {
+    await window.api.esci()
+    setArchivio(null)
+    setAziende(null)
+    setBozza(null)
+    setStato({ primoAvvio: false, utente: null })
+  }
+
+  if (!stato) return <div className="caricamento">Caricamento…</div>
+  if (!stato.utente) return <SchermataAccesso primoAvvio={stato.primoAvvio} entra={apri} />
+  if (!aziende) return <div className="caricamento">Caricamento…</div>
+  if (!archivio) return <SchermataSenzaAziende utente={stato.utente} esci={esci} entrato={(r, a) => { setAziende(r); setArchivio(a); setPagina('dati') }} />
+  const utente = stato.utente
+  const visibili = (Object.keys(PAGINE) as Pagina[]).filter((k) => k !== 'utenti' || utente.amministratore)
 
   const aggiorna = async (nuovo: Archivio) => {
     setArchivio(nuovo)
     await window.api.salva(nuovo)
   }
 
+  const passaAzienda = (r: RegistroAziende, a: Archivio) => {
+    setAziende(r)
+    setArchivio(a)
+    setBozza(null)
+    setNBozza((n) => n + 1)
+    if (!a.cedente) setPagina('dati')
+  }
+
   return (
-    <ArchivioContext.Provider value={{ archivio, aggiorna, vai: setPagina, bozza, apriBozza: (b) => { setBozza(b); if (b) { setNBozza((n) => n + 1); setPagina('nuova') } } }}>
+    <ArchivioContext.Provider value={{ archivio, aggiorna, vai: setPagina, bozza, apriBozza: (b) => { setBozza(b); if (b) { setNBozza((n) => n + 1); setPagina('nuova') } }, aziende, passaAzienda, utente, esci }}>
       <div className={`app icone-${impostazioniDi(archivio).parametri.stileIcone ?? 'linea'}`}>
         <nav className="menu">
           <div className="logo">
@@ -61,10 +96,11 @@ export function App() {
               <small>Fatture e DDT</small>
             </span>
           </div>
+          <SelettoreAziende />
           {[...new Set(Object.values(PAGINE).map((x) => x.gruppo))].map((g) => (
             <div key={g} className="gruppo-menu">
               <div className="titolo-gruppo">{g}</div>
-              {(Object.keys(PAGINE) as Pagina[])
+              {visibili
                 .filter((k) => PAGINE[k].gruppo === g)
                 .map((k) => (
                   <button key={k} className={k === pagina ? 'attivo' : ''} onClick={() => setPagina(k)} style={{ '--accento': PAGINE[k].colore } as CSSProperties}>
@@ -74,8 +110,9 @@ export function App() {
                 ))}
             </div>
           ))}
+          <MenuUtente />
         </nav>
-        <main className="contenuto" style={{ '--accento': PAGINE[pagina].colore } as CSSProperties} data-pagina={pagina}>
+        <main key={aziende.attiva} className="contenuto" style={{ '--accento': PAGINE[pagina].colore } as CSSProperties} data-pagina={pagina}>
           <div className="fascia" />
           {pagina === 'nuova' && <PaginaNuovaFattura key={nBozza} />}
           {pagina === 'fatture' && <PaginaFatture />}
@@ -88,6 +125,8 @@ export function App() {
           {pagina === 'dati' && <PaginaMieiDati />}
           {pagina === 'ddt' && <PaginaDdt />}
           {pagina === 'impostazioni' && <PaginaImpostazioni />}
+          {pagina === 'aziende' && <PaginaAziende />}
+          {pagina === 'utenti' && utente.amministratore && <PaginaUtenti />}
         </main>
       </div>
     </ArchivioContext.Provider>
