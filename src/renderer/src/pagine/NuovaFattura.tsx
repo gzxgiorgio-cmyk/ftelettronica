@@ -13,6 +13,7 @@ import { DatiFattura, Fattura, Pagamento, Riga } from '../../../core/tipi'
 import type { ErroreValidazione } from '../../../core/validazione'
 import { aggiungiGiorni, dataIt, impostazioniDi, nomeCliente, oggi, opzioniCortesia, useArchivio } from '../archivio'
 import { Riquadro, Scelta, Spunta, Testo } from '../campi'
+import { BottoneIcona } from '../icone'
 import { EditorCampiAvanzati, useSchema } from '../campiAvanzati'
 import { unisciCampi } from '../../../core/campiAvanzati'
 
@@ -283,9 +284,7 @@ export function PaginaNuovaFattura() {
           {esito.percorso ? ` salvato in ${esito.percorso}.` : ' archiviata (salvataggio file annullato: puoi rifarlo da “Fatture emesse”).'}
           {' '}Ora puoi caricarla sul portale “Fatture e Corrispettivi” o inviarla con il tuo intermediario.
           <div className="barra-azioni">
-            <button onClick={() => window.api.salvaPdf(copiaCortesia(esito.dati, esito.calcolo, opzioniCortesia(archivio, esito.dati)), esito.nomeFile.replace(/\.xml$/, '') + '.pdf')}>
-              Salva copia di cortesia PDF
-            </button>
+            <BottoneIcona icona="pdf" titolo="Salva copia di cortesia PDF" testo="Copia di cortesia PDF" onClick={() => window.api.salvaPdf(copiaCortesia(esito.dati, esito.calcolo, opzioniCortesia(archivio, esito.dati)), esito.nomeFile.replace(/\.xml$/, '') + '.pdf')} />
           </div>
         </div>
       )}
@@ -351,8 +350,8 @@ export function PaginaNuovaFattura() {
                 ))}
               </select>
             )}
-            <button onClick={aggiungiRiga}>+ Riga vuota</button>
-            <button onClick={aggiungiCommento}>+ Commento</button>
+            <BottoneIcona icona="aggiungi" titolo="Riga vuota" testo="Riga" onClick={aggiungiRiga} />
+            <BottoneIcona icona="commento" titolo="Riga di commento" testo="Commento" onClick={aggiungiCommento} />
           </div>
         </header>
         {f.righe.length === 0 ? (
@@ -373,7 +372,7 @@ export function PaginaNuovaFattura() {
                     <input value={r.descrizione} placeholder="Testo del commento (es. estremi DDT)" onChange={(e) => setRiga(i, { descrizione: e.target.value })} />
                   </td>
                   <td className="tenue">commento</td>
-                  <td><button className="pericolo" onClick={() => set('righe')(f.righe.filter((_, j) => j !== i))}>✕</button></td>
+                  <td className="azioni"><BottoneIcona pericolo icona="elimina" titolo="Togli la riga" onClick={() => set('righe')(f.righe.filter((_, j) => j !== i))} /></td>
                 </tr>
               ) : (
                 <Fragment key={i}>
@@ -394,14 +393,14 @@ export function PaginaNuovaFattura() {
                   )}
                   <td className="num">{calcolo?.righe[i] ? euro(calcolo.righe[i].prezzoTotale) : '—'}</td>
                   <td className="azioni">
-                    <button
-                      className={r.campiAggiuntivi?.length ? 'con-campi' : ''}
-                      title="Campi avanzati della riga (2.2.1.x: periodo, codice articolo, altri dati gestionali…)"
+                    <BottoneIcona
+                      icona="campi"
+                      titolo="Campi avanzati della riga (2.2.1.x: periodo, codice articolo, altri dati gestionali…)"
+                      attivo={!!r.campiAggiuntivi?.length || rigaAvanzata === i}
+                      testo={r.campiAggiuntivi?.length ? String(r.campiAggiuntivi.length) : undefined}
                       onClick={() => setRigaAvanzata(rigaAvanzata === i ? null : i)}
-                    >
-                      ⋯{r.campiAggiuntivi?.length ? ` ${r.campiAggiuntivi.length}` : ''}
-                    </button>
-                    <button className="pericolo" onClick={() => { setRigaAvanzata(null); set('righe')(f.righe.filter((_, j) => j !== i)) }}>✕</button>
+                    />
+                    <BottoneIcona pericolo icona="elimina" titolo="Togli la riga" onClick={() => { setRigaAvanzata(null); set('righe')(f.righe.filter((_, j) => j !== i)) }} />
                   </td>
                 </tr>
                 {rigaAvanzata === i && (
@@ -545,9 +544,7 @@ export function PaginaNuovaFattura() {
       )}
 
       <div className="barra-azioni">
-        <button className="primario" disabled={!cliente || f.righe.length === 0 || lavoro} onClick={crea}>
-          {lavoro ? 'Creo…' : f.prefattura ? 'Crea prefattura PDF' : 'Crea fattura XML'}
-        </button>
+        <BottoneIcona primario icona={f.prefattura ? 'pdf' : 'xml'} titolo={f.prefattura ? 'Crea prefattura PDF' : 'Crea fattura XML'} testo={lavoro ? 'Creo…' : f.prefattura ? 'Crea prefattura PDF' : 'Crea fattura XML'} disabled={!cliente || f.righe.length === 0 || lavoro} onClick={crea} />
         {!f.prefattura && <span className="nota">Progressivo invio: {prossimoProgressivo(archivio)}{p.allegaPdf ? ' · PDF allegato nell’XML' : ''}</span>}
       </div>
     </div>

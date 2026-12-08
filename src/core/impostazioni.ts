@@ -63,6 +63,8 @@ export interface Parametri {
   inversioneContabile: 'riferimentoNormativo' | 'altriDatiGestionali'
   // Copia di cortesia
   colorePdf: string
+  /** Aspetto dei pulsanti a icona nell’app. */
+  stileIcone?: 'linea' | 'pieno' | 'duotono'
   /** Mostra i dati dell'azienda anche quando c'è il logo. */
   datiAziendaConLogo: boolean
   notaPdfPartitaIva?: string

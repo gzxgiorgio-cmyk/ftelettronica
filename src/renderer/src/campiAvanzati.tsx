@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CampoAggiuntivo, NodoSchema, controllaValore, elencoCampi, formatoAtteso, leggiSchema, trovaCampo } from '../../core/campiAvanzati'
 import { latin1 } from '../../core/generaXml'
+import { BottoneIcona } from './icone'
 
 let caricamento: Promise<NodoSchema> | null = null
 /** Schema XSD letto una volta sola e condiviso. */
@@ -96,7 +97,7 @@ export function EditorCampiAvanzati(p: {
                     )}
                     {errore && c.valore && <div className="errore-campo">{errore}</div>}
                   </td>
-                  <td className="azioni"><button className="pericolo" onClick={() => imposta(campi.filter((_, j) => j !== i))}>✕</button></td>
+                  <td className="azioni"><BottoneIcona pericolo icona="elimina" titolo="Togli il campo" onClick={() => imposta(campi.filter((_, j) => j !== i))} /></td>
                 </tr>
               )
             })}
@@ -126,7 +127,7 @@ export function EditorCampiAvanzati(p: {
           <button onClick={() => setAperto(false)}>Chiudi</button>
         </div>
       ) : (
-        <button onClick={() => setAperto(true)}>+ Aggiungi campo</button>
+        <BottoneIcona icona="aggiungi" titolo="Aggiungi campo" testo="Aggiungi campo" onClick={() => setAperto(true)} />
       )}
     </div>
   )

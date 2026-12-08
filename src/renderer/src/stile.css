@@ -150,7 +150,7 @@ button.con-campi { background: #eef3fb; border-color: #b9cff2; }
 .menu .logo small { display: block; font-weight: 400; font-size: 11px; color: #94a3b8; margin-top: 2px; }
 .marchio {
   display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; font-weight: 800; font-size: 14px;
-  background: linear-gradient(135deg, #38bdf8, #6366f1 55%, #ec4899); color: #fff; box-shadow: 0 4px 14px rgba(99, 102, 241, .45);
+  background: linear-gradient(135deg, #60a5fa, #2563eb 55%, #1e40af); color: #fff; box-shadow: 0 4px 14px rgba(37, 99, 235, .45);
 }
 .gruppo-menu { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
 .titolo-gruppo { font-size: 10.5px; text-transform: uppercase; letter-spacing: .09em; color: #64748b; padding: 6px 10px 4px; font-weight: 700; }
@@ -164,7 +164,7 @@ button.con-campi { background: #eef3fb; border-color: #b9cff2; }
 .menu button.attivo .icona { background: var(--accento); color: #fff; box-shadow: 0 3px 10px color-mix(in srgb, var(--accento) 55%, transparent); }
 
 .contenuto { position: relative; background: radial-gradient(1200px 260px at 20% -80px, var(--tinta-forte), transparent 70%), var(--sfondo); }
-.fascia { position: sticky; top: 0; height: 4px; z-index: 5; background: linear-gradient(90deg, var(--accento), color-mix(in srgb, var(--accento) 40%, #ec4899)); }
+.fascia { position: sticky; top: 0; height: 4px; z-index: 5; background: linear-gradient(90deg, var(--accento), #93c5fd); }
 .pagina h1 { display: flex; align-items: center; gap: 12px; font-size: 24px; letter-spacing: -.01em; margin-bottom: 18px; }
 .pagina h1::before { content: ''; width: 6px; height: 26px; border-radius: 4px; background: linear-gradient(180deg, var(--accento), color-mix(in srgb, var(--accento) 45%, white)); }
 
@@ -185,10 +185,10 @@ button { border-radius: 8px; border-color: #d6dce6; transition: background .15s,
 button:hover { background: var(--tinta); border-color: color-mix(in srgb, var(--accento) 35%, #d6dce6); }
 button:active { transform: translateY(1px); }
 button.primario {
-  background: linear-gradient(135deg, var(--accento), color-mix(in srgb, var(--accento) 75%, #7c3aed));
+  background: linear-gradient(135deg, var(--accento), #1d4ed8);
   border-color: transparent; box-shadow: 0 4px 14px color-mix(in srgb, var(--accento) 35%, transparent);
 }
-button.primario:hover { background: linear-gradient(135deg, var(--primario-scuro), color-mix(in srgb, var(--accento) 65%, #5b21b6)); }
+button.primario:hover { background: linear-gradient(135deg, var(--primario-scuro), #1e3a8a); }
 button.pericolo:hover { background: #fdecec; border-color: #f3b4b0; }
 button.link { color: var(--accento); }
 
@@ -199,7 +199,7 @@ button.link { color: var(--accento); }
 
 .schede { gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
 .scheda { border: 0; border-radius: 14px; padding: 16px 20px; color: #fff; min-width: 240px;
-  background: linear-gradient(135deg, var(--accento), color-mix(in srgb, var(--accento) 60%, #7c3aed)); box-shadow: 0 8px 22px color-mix(in srgb, var(--accento) 30%, transparent); }
+  background: linear-gradient(135deg, var(--accento), #1e40af); box-shadow: 0 8px 22px color-mix(in srgb, var(--accento) 30%, transparent); }
 .scheda span, .scheda small { color: rgba(255, 255, 255, .85); }
 .scheda strong { font-size: 26px; color: #fff; }
 .scheda.rossa { background: linear-gradient(135deg, #dc2626, #f97316); box-shadow: 0 8px 22px rgba(220, 38, 38, .28); }
@@ -232,3 +232,34 @@ code { background: var(--tinta); color: color-mix(in srgb, var(--accento) 75%, #
   --tinta: color-mix(in srgb, var(--accento) 8%, white);
   --tinta-forte: color-mix(in srgb, var(--accento) 16%, white);
 }
+
+/* ---------------- Pulsanti a icona ---------------- */
+button.ico { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 32px; padding: 0 8px; vertical-align: middle; }
+button.ico svg { flex: none; }
+button.ico.con-testo { padding: 0 12px 0 10px; }
+.tabella td.azioni button.ico { min-width: 30px; height: 30px; padding: 0 6px; }
+.tabella td.azioni { white-space: nowrap; }
+
+/* Linea: contorno blu, icona blu */
+.icone-linea button.ico:not(.primario) { color: var(--primario); border-color: #bfd3f5; background: #fff; }
+.icone-linea button.ico:not(.primario):hover { background: #eff5ff; border-color: #93b4ee; }
+.icone-linea button.ico.pericolo { color: var(--errore); border-color: #f3c4c0; }
+.icone-linea button.ico.pericolo:hover { background: #fdecec; }
+.icone-linea button.ico.con-campi { background: #e3edff; border-color: #93b4ee; }
+
+/* Pieno: icona bianca su blu pieno */
+.icone-pieno button.ico:not(.primario) { color: #fff; background: #2563eb; border-color: #2563eb; }
+.icone-pieno button.ico:not(.primario):hover { background: #1d4ed8; border-color: #1d4ed8; }
+.icone-pieno button.ico.pericolo { background: #dc2626; border-color: #dc2626; }
+.icone-pieno button.ico.pericolo:hover { background: #b91c1c; }
+.icone-pieno button.ico.con-campi { background: #1e3a8a; border-color: #1e3a8a; }
+.icone-pieno button.ico svg { stroke-width: 2.1; }
+
+/* Duotono: fondo azzurro senza bordo, icona blu con riempimento tenue */
+.icone-duotono button.ico:not(.primario) { color: #1d4ed8; background: #e6efff; border-color: transparent; }
+.icone-duotono button.ico:not(.primario):hover { background: #d3e2ff; }
+.icone-duotono button.ico svg path { fill: rgba(37, 99, 235, .14); }
+.icone-duotono button.ico.pericolo { color: #b91c1c; background: #fde8e8; }
+.icone-duotono button.ico.pericolo svg path { fill: rgba(220, 38, 38, .14); }
+.icone-duotono button.ico.con-campi { background: #bcd2ff; }
+.icone-duotono button.ico.primario svg path { fill: rgba(255, 255, 255, .22); }

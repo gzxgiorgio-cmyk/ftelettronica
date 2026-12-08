@@ -6,6 +6,7 @@ import { FatturaLetta, estraiXml, leggiFattura } from '../../../core/leggiXml'
 import { Cedente, Cliente } from '../../../core/tipi'
 import type { EsitoValidazione } from '../../../core/validazione'
 import { dataIt, nomeCliente, useArchivio } from '../archivio'
+import { BottoneIcona } from '../icone'
 
 interface FileImportato {
   nome: string
@@ -105,8 +106,8 @@ export function PaginaImporta() {
         ricalcola i totali e, se vuoi, le aggiunge all’archivio con cliente e scadenze.
       </p>
       <div className="barra-azioni">
-        <button className="primario" disabled={lavoro} onClick={scegli}>{lavoro ? 'Leggo…' : 'Scegli file…'}</button>
-        {files.length > 0 && <button onClick={() => setFiles([])}>Svuota elenco</button>}
+        <BottoneIcona primario icona="carica" titolo="Scegli i file XML da importare" testo={lavoro ? 'Leggo…' : 'Scegli file…'} disabled={lavoro} onClick={scegli} />
+        {files.length > 0 && <BottoneIcona icona="chiudi" titolo="Svuota elenco" testo="Svuota" onClick={() => setFiles([])} />}
       </div>
 
       {files.map((f, fi) => (
@@ -144,7 +145,7 @@ export function PaginaImporta() {
                   ) : fl.stato === 'doppione' ? (
                     <span className="nota">Già presente in archivio (stesso numero, data e cedente).</span>
                   ) : (
-                    <button className="primario" onClick={() => importa(f, i)}>Importa in archivio</button>
+                    <BottoneIcona primario icona="carica" titolo="Importa in archivio" testo="Importa" onClick={() => importa(f, i)} />
                   )}
                   {!archivio.cedente && <button onClick={() => usaComeMieiDati(d.cedente)}>Usa il cedente come “I miei dati”</button>}
                 </div>

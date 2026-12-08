@@ -7,6 +7,7 @@ import { dec, euro, totaleRiga } from '../../../core/decimali'
 import { Riga } from '../../../core/tipi'
 import { dataIt, fineMese, impostazioniDi, nomeCliente, oggi, pagamentoPerCliente, useArchivio } from '../archivio'
 import { Riquadro, Scelta, Testo } from '../campi'
+import { BottoneIcona } from '../icone'
 
 const CAUSALI = ['Vendita', 'Conto visione', 'Conto lavorazione', 'Reso', 'Riparazione', 'Omaggio', 'Comodato']
 
@@ -81,7 +82,7 @@ export function PaginaDdt() {
     <div className="pagina">
       <h1>Documenti di trasporto</h1>
       <div className="barra-azioni">
-        <button className="primario" onClick={nuovo} disabled={archivio.clienti.length === 0}>+ Nuovo DDT</button>
+        <BottoneIcona primario icona="aggiungi" titolo="Nuovo DDT" testo="Nuovo DDT" onClick={nuovo} disabled={archivio.clienti.length === 0} />
         <select value={filtro} onChange={(e) => setFiltro(e.target.value as typeof filtro)}>
           <option value="aperti">Da fatturare</option>
           <option value="fatturati">Fatturati</option>
@@ -106,11 +107,11 @@ export function PaginaDdt() {
                 <td className="num">{euro(valore(d))}</td>
                 <td>{d.fatturaId ? <span className="ok">fatturato (n. {d.fatturaNumero})</span> : 'da fatturare'}</td>
                 <td className="azioni">
-                  <button onClick={() => stampa(d)}>PDF</button>
-                  {!d.fatturaId && <button onClick={() => setInModifica(structuredClone(d))}>Modifica</button>}
-                  {!d.fatturaId && <button className="pericolo" onClick={() => elimina(d)}>Elimina</button>}
+                  <BottoneIcona icona="pdf" titolo="Salva PDF" onClick={() => stampa(d)} />
+                  {!d.fatturaId && <BottoneIcona icona="modifica" titolo="Modifica" onClick={() => setInModifica(structuredClone(d))} />}
+                  {!d.fatturaId && <BottoneIcona pericolo icona="elimina" titolo="Elimina" onClick={() => elimina(d)} />}
                   {d.fatturaId && !archivio.fatture.some((f) => f.id === d.fatturaId) && (
-                    <button onClick={() => salva({ ...d, fatturaId: undefined, fatturaNumero: undefined })} title="La fattura non è più in archivio">Rimetti da fatturare</button>
+                    <BottoneIcona icona="rimetti" titolo="Rimetti da fatturare (la fattura non è più in archivio)" onClick={() => salva({ ...d, fatturaId: undefined, fatturaNumero: undefined })} />
                   )}
                 </td>
               </tr>
@@ -138,7 +139,7 @@ export function PaginaDdt() {
                   <td>{nomeCliente(g.cliente)}</td>
                   <td>{g.ddt.map((d) => `n. ${d.numero} del ${dataIt(d.data)}`).join(', ')}</td>
                   <td className="num">{euro(g.totale)}</td>
-                  <td className="azioni"><button className="primario" onClick={() => fattura(g)}>Prepara fattura</button></td>
+                  <td className="azioni"><BottoneIcona primario icona="trasforma" titolo="Prepara la fattura differita" testo="Prepara fattura" onClick={() => fattura(g)} /></td>
                 </tr>
               ))}
             </tbody>
@@ -220,7 +221,7 @@ function ModuloDdt(p: { ddt: Ddt; salva: (d: Ddt) => void; annulla: () => void }
                 {archivio.articoli.map((a) => <option key={a.id} value={a.id}>{a.codice ? `${a.codice} – ` : ''}{a.descrizione}</option>)}
               </select>
             )}
-            <button onClick={() => set('righe')([...d.righe, { descrizione: '', quantita: '1', prezzoUnitario: '', codiceIva: codiceDefault() }])}>+ Riga vuota</button>
+            <BottoneIcona icona="aggiungi" titolo="Riga vuota" testo="Riga" onClick={() => set('righe')([...d.righe, { descrizione: '', quantita: '1', prezzoUnitario: '', codiceIva: codiceDefault() }])} />
           </div>
         </header>
         {d.righe.length === 0 ? (
@@ -241,7 +242,7 @@ function ModuloDdt(p: { ddt: Ddt; salva: (d: Ddt) => void; annulla: () => void }
                       {CODICI_IVA.map((c) => <option key={c.codice} value={c.codice}>{c.codice}</option>)}
                     </select>
                   </td>
-                  <td><button className="pericolo" onClick={() => set('righe')(d.righe.filter((_, j) => j !== i))}>✕</button></td>
+                  <td><BottoneIcona pericolo icona="elimina" titolo="Togli la riga" onClick={() => set('righe')(d.righe.filter((_, j) => j !== i))} /></td>
                 </tr>
               ))}
             </tbody>
@@ -256,7 +257,7 @@ function ModuloDdt(p: { ddt: Ddt; salva: (d: Ddt) => void; annulla: () => void }
 
       {errore && <p className="messaggio errore">{errore}</p>}
       <div className="barra-azioni">
-        <button className="primario" onClick={conferma}>Salva DDT</button>
+        <BottoneIcona primario icona="salva" titolo="Salva DDT" testo="Salva DDT" onClick={conferma} />
         <button onClick={p.annulla}>Annulla</button>
       </div>
     </div>

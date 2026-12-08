@@ -3,6 +3,7 @@ import { stampaReportIncassi } from '../../../core/copiaCortesia'
 import { euro } from '../../../core/decimali'
 import { reportIncassi, reportIncassiCsv } from '../../../core/scadenze'
 import { dataIt, fineMese, impostazioniDi, oggi, useArchivio } from '../archivio'
+import { BottoneIcona } from '../icone'
 
 export function PaginaIncassi() {
   const { archivio } = useArchivio()
@@ -32,21 +33,22 @@ export function PaginaIncassi() {
       <h1>Incassi</h1>
       <p className="nota">Gli incassi registrati nello scadenzario, per data di incasso. Esportali per registrarli in contabilità.</p>
       <div className="barra-azioni">
-        <button onClick={() => mese(-1)} title="Mese precedente">‹</button>
+        <BottoneIcona icona="indietro" titolo="Mese precedente" onClick={() => mese(-1)} />
         <label className="campo in-linea"><span>Dal</span><input type="date" value={da} onChange={(e) => setDa(e.target.value)} /></label>
         <label className="campo in-linea"><span>al</span><input type="date" value={a} onChange={(e) => setA(e.target.value)} /></label>
-        <button onClick={() => mese(1)} title="Mese successivo">›</button>
+        <BottoneIcona icona="avanti" titolo="Mese successivo" onClick={() => mese(1)} />
         <select value={conto} onChange={(e) => setConto(e.target.value)}>
           <option value="*">Tutti i conti</option>
           {conti.map((c) => <option key={c} value={c}>{c ? `${c} – ${descrConto(c)}` : 'Senza conto'}</option>)}
         </select>
-        <button disabled={!voci.length} onClick={() => window.api.salvaTesto(nomeFile + '.csv', reportIncassiCsv(voci, descrConto), 'Esporta incassi')}>Esporta CSV</button>
-        <button
+        <BottoneIcona icona="csv" titolo="Esporta CSV" testo="CSV" disabled={!voci.length} onClick={() => window.api.salvaTesto(nomeFile + '.csv', reportIncassiCsv(voci, descrConto), 'Esporta incassi')} />
+        <BottoneIcona
+          icona="stampa"
+          titolo="Stampa PDF"
+          testo="PDF"
           disabled={!voci.length || !archivio.cedente}
           onClick={() => window.api.salvaPdf(stampaReportIncassi(archivio.cedente!, voci, da, a, descrConto, { colore: imp.parametri.colorePdf }), nomeFile + '.pdf')}
-        >
-          Stampa PDF
-        </button>
+        />
       </div>
       {voci.length === 0 ? (
         <p className="vuoto">Nessun incasso dal {dataIt(da)} al {dataIt(a)}.</p>

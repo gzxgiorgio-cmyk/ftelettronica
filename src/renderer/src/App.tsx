@@ -1,7 +1,7 @@
 import { CSSProperties, useEffect, useState } from 'react'
 import { Icona } from './icone'
 import { Archivio } from '../../core/archivio'
-import { ArchivioContext, Bozza } from './archivio'
+import { ArchivioContext, Bozza, impostazioniDi } from './archivio'
 import { PaginaArticoli } from './pagine/Articoli'
 import { PaginaClienti } from './pagine/Clienti'
 import { PaginaCodiciIva } from './pagine/CodiciIva'
@@ -17,16 +17,16 @@ import { PaginaScadenze } from './pagine/Scadenze'
 /** Pagine del menu: gruppo, e colore che caratterizza la sezione. */
 const PAGINE = {
   nuova: { titolo: 'Nuova fattura', gruppo: 'Documenti', colore: '#2563eb' },
-  fatture: { titolo: 'Fatture emesse', gruppo: 'Documenti', colore: '#4f46e5' },
-  ddt: { titolo: 'DDT', gruppo: 'Documenti', colore: '#0d9488' },
-  importa: { titolo: 'Importa XML', gruppo: 'Documenti', colore: '#0891b2' },
-  scadenze: { titolo: 'Scadenze', gruppo: 'Incassi', colore: '#ea580c' },
-  incassi: { titolo: 'Incassi', gruppo: 'Incassi', colore: '#16a34a' },
-  clienti: { titolo: 'Clienti', gruppo: 'Anagrafiche', colore: '#7c3aed' },
-  articoli: { titolo: 'Articoli', gruppo: 'Anagrafiche', colore: '#c026d3' },
-  codici: { titolo: 'Codici IVA', gruppo: 'Configurazione', colore: '#0284c7' },
-  dati: { titolo: 'I miei dati', gruppo: 'Configurazione', colore: '#e11d48' },
-  impostazioni: { titolo: 'Impostazioni', gruppo: 'Configurazione', colore: '#475569' },
+  fatture: { titolo: 'Fatture emesse', gruppo: 'Documenti', colore: '#2563eb' },
+  ddt: { titolo: 'DDT', gruppo: 'Documenti', colore: '#2563eb' },
+  importa: { titolo: 'Importa XML', gruppo: 'Documenti', colore: '#2563eb' },
+  scadenze: { titolo: 'Scadenze', gruppo: 'Incassi', colore: '#2563eb' },
+  incassi: { titolo: 'Incassi', gruppo: 'Incassi', colore: '#2563eb' },
+  clienti: { titolo: 'Clienti', gruppo: 'Anagrafiche', colore: '#2563eb' },
+  articoli: { titolo: 'Articoli', gruppo: 'Anagrafiche', colore: '#2563eb' },
+  codici: { titolo: 'Codici IVA', gruppo: 'Configurazione', colore: '#2563eb' },
+  dati: { titolo: 'I miei dati', gruppo: 'Configurazione', colore: '#2563eb' },
+  impostazioni: { titolo: 'Impostazioni', gruppo: 'Configurazione', colore: '#2563eb' },
 } as const
 export type Pagina = keyof typeof PAGINE
 
@@ -52,7 +52,7 @@ export function App() {
 
   return (
     <ArchivioContext.Provider value={{ archivio, aggiorna, vai: setPagina, bozza, apriBozza: (b) => { setBozza(b); if (b) { setNBozza((n) => n + 1); setPagina('nuova') } } }}>
-      <div className="app">
+      <div className={`app icone-${impostazioniDi(archivio).parametri.stileIcone ?? 'linea'}`}>
         <nav className="menu">
           <div className="logo">
             <span className="marchio">FT</span>

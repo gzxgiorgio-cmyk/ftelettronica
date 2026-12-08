@@ -3,6 +3,7 @@ import { dec, euro } from '../../../core/decimali'
 import { Scadenza } from '../../../core/archivio'
 import { VoceScadenzario, chiudiPerIntero, eliminaIncasso, registraIncasso, riapri, scadenzario } from '../../../core/scadenze'
 import { dataIt, impostazioniDi, oggi, useArchivio } from '../archivio'
+import { BottoneIcona } from '../icone'
 
 const ETICHETTE = { aperta: 'Aperta', parziale: 'Incassata in parte', scaduta: 'Scaduta', chiusa: 'Chiusa' }
 
@@ -123,9 +124,7 @@ export function PaginaScadenze() {
                           value={importi[v.scadenza.id] ?? ''}
                           onChange={(e) => setImporti({ ...importi, [v.scadenza.id]: e.target.value })}
                         />
-                        <button disabled={!importi[v.scadenza.id]} onClick={() => modifica(v, (s) => registraIncasso(s, importi[s.id].replace(',', '.'), dataDi(s.id), undefined, contoPer(v), modalitaPer(v)))}>
-                          Registra
-                        </button>
+                        <BottoneIcona primario icona="registra" titolo="Registra incasso" disabled={!importi[v.scadenza.id]} onClick={() => modifica(v, (s) => registraIncasso(s, importi[s.id].replace(',', '.'), dataDi(s.id), undefined, contoPer(v), modalitaPer(v)))} />
                       </span>
                     )}
                   </td>
@@ -144,9 +143,7 @@ export function PaginaScadenze() {
                               <td>{i.conto ? `${i.conto} – ${descrConto(i.conto)}` : ''}</td>
                               <td>{i.nota}</td>
                               <td className="azioni">
-                                <button className="pericolo" onClick={() => confirm(`Togliere l’incasso del ${dataIt(i.data)} di € ${euro(dec(i.importo))}?`) && modifica(v, (s) => eliminaIncasso(s, i.id))}>
-                                  Togli
-                                </button>
+                                <BottoneIcona pericolo icona="elimina" titolo="Togli incasso" onClick={() => confirm(`Togliere l’incasso del ${dataIt(i.data)} di € ${euro(dec(i.importo))}?`) && modifica(v, (s) => eliminaIncasso(s, i.id))} />
                               </td>
                             </tr>
                           ))}

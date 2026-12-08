@@ -3,6 +3,7 @@ import { Cedente } from '../../../core/tipi'
 import { CAUSALI_RITENUTA, REGIMI_FISCALI, TIPI_CASSA, TIPI_RITENUTA } from '../../../core/elenchi'
 import { CODICI_IVA } from '../../../core/codiciIva'
 import { partitaIvaValida, codiceFiscaleValido } from '../../../core/controlli'
+import { BottoneIcona } from '../icone'
 import { useArchivio } from '../archivio'
 import { Riquadro, Scelta, Spunta, Testo } from '../campi'
 import { CampiSede, sedeVuota } from './Sede'
@@ -98,7 +99,7 @@ export function PaginaMieiDati() {
           >
             {c.logo ? 'Cambia logo…' : 'Carica logo…'}
           </button>
-          {c.logo && <button className="pericolo" onClick={() => set('logo')(undefined)}>Togli</button>}
+          {c.logo && <BottoneIcona pericolo icona="elimina" titolo="Togli il logo" onClick={() => set('logo')(undefined)} />}
           <span className="nota">PNG o JPG fino a 500 KB. Colore e note del PDF: menu Impostazioni.</span>
         </div>
       </Riquadro>
@@ -157,7 +158,7 @@ export function PaginaMieiDati() {
       </Riquadro>
 
       <div className="barra-azioni">
-        <button className="primario" onClick={salva}>Salva</button>
+        <BottoneIcona primario icona="salva" titolo="Salva" testo="Salva" onClick={salva} />
         {salvato && <span className="ok">Salvato ✓</span>}
       </div>
 
@@ -166,7 +167,7 @@ export function PaginaMieiDati() {
       <Riquadro titolo="Backup">
         <p className="nota largo">Tutti i dati (clienti, articoli, fatture, scadenze) stanno in un file sul tuo computer. Fai un backup ogni tanto.</p>
         <div className="barra-azioni largo">
-          <button onClick={() => window.api.esportaBackup()}>Esporta backup…</button>
+          <BottoneIcona icona="pdf" titolo="Esporta backup" testo="Esporta backup…" onClick={() => window.api.esportaBackup()} />
           <button
             onClick={async () => {
               if (!confirm('Importare un backup sostituisce tutti i dati attuali. Continuare?')) return
@@ -176,7 +177,7 @@ export function PaginaMieiDati() {
           >
             Importa backup…
           </button>
-          <button onClick={() => window.api.mostraCartellaDati()}>Apri cartella dati</button>
+          <BottoneIcona icona="cartella" titolo="Apri cartella dati" testo="Apri cartella dati" onClick={() => window.api.mostraCartellaDati()} />
         </div>
       </Riquadro>
     </div>
@@ -218,14 +219,14 @@ function Numerazione() {
           {sezionali.map((x) => (
             <tr key={x.codice}>
               <td><strong>{x.codice}</strong></td><td>{x.descrizione}</td><td><code>N/{x.codice}/AAAA</code></td><td>{usati(x.codice)}</td>
-              <td className="azioni"><button className="pericolo" onClick={() => elimina(x.codice)}>Elimina</button></td>
+              <td className="azioni"><BottoneIcona pericolo icona="elimina" titolo="Elimina" onClick={() => elimina(x.codice)} /></td>
             </tr>
           ))}
         </tbody>
       </table>
       <Testo etichetta="Codice nuovo sezionale" valore={codice} cambia={setCodice} maiuscolo max={5} segnaposto="A" />
       <Testo etichetta="Descrizione" valore={descrizione} cambia={setDescrizione} segnaposto="es. Vendite online" />
-      <div className="campo"><span>&nbsp;</span><button onClick={aggiungi}>+ Aggiungi sezionale</button></div>
+      <div className="campo"><span>&nbsp;</span><BottoneIcona icona="aggiungi" titolo="Aggiungi sezionale" testo="Aggiungi sezionale" onClick={aggiungi} /></div>
       {errore && <p className="messaggio errore largo">{errore}</p>}
     </Riquadro>
   )
