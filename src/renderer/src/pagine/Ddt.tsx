@@ -228,7 +228,7 @@ function ModuloDdt(p: { ddt: Ddt; salva: (d: Ddt) => void; annulla: () => void }
           <p className="vuoto">Nessuna riga.</p>
         ) : (
           <table className="tabella righe">
-            <thead><tr><th>Codice</th><th>Descrizione</th><th>Q.tà</th><th>U.M.</th><th>Prezzo €</th><th>Codice IVA</th><th /></tr></thead>
+            <thead><tr><th className="cod">Codice</th><th className="descr">Descrizione</th><th className="q">Q.tà</th><th className="um">U.M.</th><th className="prezzo">Prezzo €</th><th className="iva">Codice IVA</th><th className="del" /></tr></thead>
             <tbody>
               {d.righe.map((r, i) => (
                 <tr key={i}>
@@ -241,7 +241,7 @@ function ModuloDdt(p: { ddt: Ddt; salva: (d: Ddt) => void; annulla: () => void }
                       scegli={(a) => setRiga(i, { ...rigaDaArticolo(a), quantita: r.quantita || '1' })}
                     />
                   </td>
-                  <td><input value={r.descrizione} onChange={(e) => setRiga(i, { descrizione: e.target.value })} /></td>
+                  <td className="descr"><textarea className="descrizione" rows={1} value={r.descrizione} placeholder="Descrizione" onChange={(e) => setRiga(i, { descrizione: e.target.value })} /></td>
                   <td className="stretto"><input value={r.quantita ?? ''} onChange={(e) => setRiga(i, { quantita: e.target.value })} /></td>
                   <td className="stretto"><input value={r.unitaMisura ?? ''} onChange={(e) => setRiga(i, { unitaMisura: e.target.value })} /></td>
                   <td className="medio"><input value={r.prezzoUnitario} placeholder="in fattura" onChange={(e) => setRiga(i, { prezzoUnitario: e.target.value })} /></td>

@@ -360,9 +360,9 @@ export function PaginaNuovaFattura() {
           <table className="tabella righe">
             <thead>
               <tr>
-                <th>Codice</th><th>Descrizione</th><th>Q.tà</th><th>U.M.</th><th>Prezzo €</th>{conIvaInclusa && <th title="Prezzo IVA inclusa: l'IVA viene scorporata">IVA incl.</th>}<th>Sconto %</th><th>Codice IVA</th>
-                {ritenutaPossibile && <th title="Soggetta a ritenuta">Rit.</th>}
-                <th className="num">Totale</th><th />
+                <th className="cod">Codice</th><th className="descr">Descrizione</th><th className="q">Q.tà</th><th className="um">U.M.</th><th className="prezzo">Prezzo €</th>{conIvaInclusa && <th className="inc" title="Prezzo IVA inclusa: l'IVA viene scorporata">IVA incl.</th>}<th className="sc" title="Sconto %">Sc. %</th><th className="iva">Codice IVA</th>
+                {ritenutaPossibile && <th className="rit" title="Soggetta a ritenuta">Rit.</th>}
+                <th className="num tot">Totale</th><th className="az" />
               </tr>
             </thead>
             <tbody>
@@ -386,7 +386,7 @@ export function PaginaNuovaFattura() {
                       scegli={(a) => setRiga(i, { ...rigaDaArticolo(a), quantita: r.quantita || '1', sconto: r.sconto })}
                     />
                   </td>
-                  <td><input value={r.descrizione} onChange={(e) => setRiga(i, { descrizione: e.target.value })} /></td>
+                  <td className="descr"><textarea className="descrizione" rows={1} value={r.descrizione} placeholder="Descrizione" onChange={(e) => setRiga(i, { descrizione: e.target.value })} /></td>
                   <td className="stretto"><input value={r.quantita ?? ''} onChange={(e) => setRiga(i, { quantita: e.target.value })} /></td>
                   <td className="stretto"><input value={r.unitaMisura ?? ''} onChange={(e) => setRiga(i, { unitaMisura: e.target.value })} /></td>
                   <td className="medio"><input value={r.prezzoUnitario} onChange={(e) => setRiga(i, { prezzoUnitario: e.target.value })} /></td>

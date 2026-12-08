@@ -318,3 +318,30 @@ button.ico.con-testo { padding: 0 12px 0 10px; }
 .menu .gruppo-menu button { padding: 4px 10px; font-size: 13.5px; }
 .menu .gruppo-menu button .icona { width: 26px; height: 26px; }
 .intera { grid-column: 1 / -1; }
+
+/* ---------------- Righe: più spazio alla descrizione ---------------- */
+.righe { table-layout: fixed; width: 100%; }
+.righe th, .righe td { padding-left: 5px; padding-right: 5px; }
+.righe th:first-child, .righe td:first-child { padding-left: 10px; }
+.righe th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.righe th.cod { width: 84px; }
+.righe th.descr { width: auto; }
+.righe th.q { width: 54px; }
+.righe th.um { width: 50px; }
+.righe th.prezzo { width: 86px; }
+.righe th.sc { width: 52px; }
+.righe th.inc { width: 44px; }
+.righe th.iva { width: 98px; }
+.righe th.rit { width: 36px; }
+.righe th.tot { width: 76px; }
+.righe th.az { width: 76px; }
+.righe th.del { width: 46px; }
+.righe td { vertical-align: top; }
+.righe td.num, .righe td.tenue { padding-top: 14px; }
+.righe td input[type=checkbox] { margin-top: 10px; }
+.righe input, .righe select { padding-left: 6px; padding-right: 4px; }
+/* La descrizione va a capo e cresce mentre scrivi (fino a 6 righe, poi scorre). */
+.righe textarea.descrizione {
+  width: 100%; display: block; resize: none; field-sizing: content; min-height: 34px; max-height: calc(6 * 1.4em + 16px);
+  font: inherit; line-height: 1.4; padding: 6px 10px; border: 1px solid #d6dce6; border-radius: 8px; background: #fff; color: inherit;
+}
