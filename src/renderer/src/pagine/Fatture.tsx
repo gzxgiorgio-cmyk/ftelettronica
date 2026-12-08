@@ -8,6 +8,7 @@ import { dateScadenza } from '../../../core/impostazioni'
 import { primaNota, primaNotaCsv } from '../../../core/primaNota'
 import { Archivio } from '../../../core/archivio'
 import { aggiungiGiorni, dataIt, impostazioniDi, nomeCliente, oggi, opzioniCortesia, useArchivio } from '../archivio'
+import { BottoneIcona } from '../icone'
 
 const cortesia = (a: Archivio, f: FatturaArchiviata) =>
   copiaCortesia(f.dati, calcolaFattura(f.dati.cedente, f.dati.cliente, f.dati.fattura, { esenteBollo: impostazioniDi(a).parametri.esenteBollo }), opzioniCortesia(a, f.dati))
@@ -126,7 +127,7 @@ export function PaginaFatture() {
             {(archivio.sezionali ?? []).map((x) => <option key={x.codice} value={x.codice}>Sezionale {x.codice}</option>)}
           </select>
         )}
-        <button onClick={esportaPrimaNota} title="Registrazioni proposte di fatture, note di credito e incassi, da importare in contabilità">Esporta prima nota CSV</button>
+        <BottoneIcona icona="csv" titolo="Esporta prima nota CSV: registrazioni proposte di fatture, note di credito e incassi" testo="Prima nota" onClick={esportaPrimaNota} />
         <span className="nota">
           {elenco.length} documenti · totale € {euro(elenco.filter((f) => !f.dati.fattura.prefattura).reduce((s, f) => s + (f.dati.fattura.tipoDocumento === 'TD04' ? -dec(f.totale) : dec(f.totale)), 0n))}
         </span>
@@ -152,16 +153,16 @@ export function PaginaFatture() {
                   <td className="num">{f.dati.fattura.tipoDocumento === 'TD04' || f.dati.fattura.prefattura ? '—' : daIncassare > 0n ? euro(daIncassare) : <span className="ok">incassata</span>}</td>
                   <td>{f.dati.fattura.prefattura ? <span className="tenue">prefattura</span> : <code>{f.nomeFile}</code>}</td>
                   <td className="azioni">
-                    <button onClick={() => setAnteprima(anteprima === f.id ? null : f.id)}>Vedi</button>
-                    {f.xml && <button onClick={() => window.api.salvaXml(f.nomeFile, f.xml)}>XML</button>}
-                    <button onClick={() => pdf(f)}>PDF</button>
+                    <BottoneIcona icona="vedi" titolo="Vedi" attivo={anteprima === f.id} onClick={() => setAnteprima(anteprima === f.id ? null : f.id)} />
+                    {f.xml && <BottoneIcona icona="xml" titolo="Salva XML" onClick={() => window.api.salvaXml(f.nomeFile, f.xml)} />}
+                    <BottoneIcona icona="pdf" titolo="Salva copia PDF" onClick={() => pdf(f)} />
                     {f.dati.fattura.prefattura ? (
-                      <button className="primario" onClick={() => trasforma(f)}>Trasforma in fattura</button>
+                      <BottoneIcona primario icona="trasforma" titolo="Trasforma in fattura" onClick={() => trasforma(f)} />
                     ) : (
-                      <button onClick={() => duplica(f)}>Duplica</button>
+                      <BottoneIcona icona="duplica" titolo="Duplica" onClick={() => duplica(f)} />
                     )}
-                    {f.dati.fattura.tipoDocumento !== 'TD04' && !f.dati.fattura.prefattura && <button onClick={() => notaDiCredito(f)}>Nota di credito</button>}
-                    <button className="pericolo" onClick={() => elimina(f.id)}>Elimina</button>
+                    {f.dati.fattura.tipoDocumento !== 'TD04' && !f.dati.fattura.prefattura && <BottoneIcona icona="notaCredito" titolo="Nota di credito" onClick={() => notaDiCredito(f)} />}
+                    <BottoneIcona pericolo icona="elimina" titolo="Elimina" onClick={() => elimina(f.id)} />
                   </td>
                 </tr>
               )

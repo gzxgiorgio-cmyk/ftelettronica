@@ -4,6 +4,7 @@ import { Calcolo, OpzioniCalcolo, calcolaFattura } from './calcoli'
 import { IMPORTO_BOLLO } from './codiciIva'
 import { dec, formatta } from './decimali'
 import { Anagrafica, Cliente, DatiFattura, Indirizzo } from './tipi'
+import { NodoSchema, applicaCampiAggiuntivi } from './campiAvanzati'
 
 export const NAMESPACE = 'http://ivaservizi.agenziaentrate.gov.it/docs/xsd/fatture/v1.2'
 
@@ -16,6 +17,8 @@ export interface Risultato {
 export interface OpzioniXml extends OpzioniCalcolo {
   /** PDF da allegare (base64) con il suo nome file. */
   allegatoPdf?: { nome: string; base64: string }
+  /** Albero dello schema XSD: serve solo se la fattura ha campi avanzati. */
+  schema?: NodoSchema
 }
 
 // Paesi UE (per la dicitura "Inversione contabile" sui servizi N2.1 verso clienti UE).
@@ -235,7 +238,13 @@ export function generaFattura(dati: DatiFattura, opzioni: OpzioniXml = {}): Risu
   x.chiudi('FatturaElettronicaBody')
   x.chiudi('p:FatturaElettronica')
 
-  return { xml: x.toString(), nomeFile: nomeFile(dati), calcolo }
+  let xml = x.toString()
+  const campiRighe = calcolo.righe.map((r) => r.riga.campiAggiuntivi)
+  if (fattura.campiAggiuntivi?.length || campiRighe.some((c) => c?.length)) {
+    if (!opzioni.schema) throw new Error('Per i campi avanzati serve lo schema XSD.')
+    xml = applicaCampiAggiuntivi(xml, opzioni.schema, fattura.campiAggiuntivi ?? [], campiRighe)
+  }
+  return { xml, nomeFile: nomeFile(dati), calcolo }
 }
 
 /** Nome file richiesto dallo SdI: IT + identificativo del trasmittente + "_" + progressivo. */

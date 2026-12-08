@@ -22,6 +22,7 @@ Non invia nulla allo SdI: il file XML creato si carica sul portale *Fatture e Co
 - **Importa XML**: carica fatture già fatte (`.xml` o firmate `.xml.p7m`, anche più file insieme), le valida con lo schema, ricalcola totali e IVA segnalando le differenze, e le aggiunge all'archivio con cliente e scadenze. Se non hai ancora inserito i tuoi dati, puoi prenderli dal cedente di un file.
 - **Scadenze**: importi da incassare e scaduti; incasso parziale (importo e data dell'incasso, riga per riga) o chiusura per intero (spunta), con modalità e conto banca/cassa. Ogni scadenza mostra lo storico degli incassi, e un incasso sbagliato si può togliere.
 - **Incassi**: report degli incassi per periodo e conto (data, cliente, fattura, scadenza, modalità, conto, importo, totali per conto), da esportare in CSV o stampare in PDF per la contabilità.
+- **Campi avanzati**: per i casi particolari si può compilare qualsiasi campo del tracciato che l'app non gestisce, scegliendolo da un elenco con la numerazione delle specifiche tecniche (es. 2.1.3.2 DatiContratto › IdDocumento, 2.2.1.16 AltriDatiGestionali), cercabile per numero o nome. L'elenco, l'ordine e i controlli sui valori vengono dallo schema XSD ufficiale; il valore finisce nel punto giusto dell'XML. Si compilano sul documento o sulla singola riga, e si possono salvare come predefiniti sul cliente o sul tipo documento.
 - **Codici IVA**: tabella con codici brevi e riferimenti normativi prima e dopo il Testo unico IVA 2027. Dettagli in [docs/codici-iva.md](docs/codici-iva.md).
 
 ### Regole applicate

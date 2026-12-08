@@ -1,3 +1,5 @@
+import type { CampoAggiuntivo } from './campiAvanzati'
+
 // Tipi di dominio dell'app. I nomi seguono il tracciato FatturaPA dove possibile.
 
 export interface Indirizzo {
@@ -70,6 +72,8 @@ export interface ImpostazioniRitenuta {
 }
 
 export interface Cliente extends Anagrafica {
+  /** Campi avanzati proposti in ogni fattura a questo cliente. */
+  campiAggiuntivi?: CampoAggiuntivo[]
   id: string
   idPaese?: string
   partitaIva?: string
@@ -107,6 +111,8 @@ export interface Articolo {
 }
 
 export interface Riga {
+  /** Campi del tracciato non gestiti dall'app, numerati come nelle specifiche (2.2.1.x). */
+  campiAggiuntivi?: CampoAggiuntivo[]
   /** Codice articolo (solo per stampe e DDT). */
   codiceArticolo?: string
   descrizione: string
@@ -142,6 +148,8 @@ export interface Pagamento {
 }
 
 export interface Fattura {
+  /** Campi del tracciato non gestiti dall'app, numerati come nelle specifiche (es. 2.1.3.2). */
+  campiAggiuntivi?: CampoAggiuntivo[]
   tipoDocumento: string // TD01 fattura, TD04 nota di credito, ...
   divisa: string
   data: string // AAAA-MM-GG

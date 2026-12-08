@@ -5,6 +5,7 @@ import { dec, euro } from '../../../core/decimali'
 import { Articolo } from '../../../core/tipi'
 import { impostazioniDi, useArchivio } from '../archivio'
 import { Riquadro, Scelta, Spunta, Testo } from '../campi'
+import { BottoneIcona } from '../icone'
 
 const OPZIONI_IVA: [string, string][] = CODICI_IVA.map((c) => [c.codice, c.descrizione])
 const nuovo = (): Articolo => ({ id: nuovoId(), codice: '', descrizione: '', prezzo: '', codiceIva: '22-ORD', soggettoRitenuta: true })
@@ -48,7 +49,7 @@ export function PaginaArticoli() {
           <Spunta etichetta="Soggetto a ritenuta d'acconto" valore={a.soggettoRitenuta} cambia={set('soggettoRitenuta')} />
         </Riquadro>
         <div className="barra-azioni">
-          <button className="primario" onClick={salva}>Salva articolo</button>
+          <BottoneIcona primario icona="salva" titolo="Salva articolo" testo="Salva articolo" onClick={salva} />
           <button onClick={() => setA(null)}>Annulla</button>
         </div>
       </div>
@@ -59,7 +60,7 @@ export function PaginaArticoli() {
     <div className="pagina">
       <h1>Articoli e servizi</h1>
       <div className="barra-azioni">
-        <button className="primario" onClick={() => setA(nuovo())}>+ Nuovo articolo</button>
+        <BottoneIcona primario icona="aggiungi" titolo="Nuovo articolo" testo="Nuovo articolo" onClick={() => setA(nuovo())} />
         <input className="cerca" placeholder="Cerca" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
       </div>
       {elenco.length === 0 ? (
@@ -79,8 +80,8 @@ export function PaginaArticoli() {
                 <td><code>{x.codiceIva}</code></td>
                 <td>{x.soggettoRitenuta ? 'Sì' : ''}</td>
                 <td className="azioni">
-                  <button onClick={() => setA({ ...x })}>Modifica</button>
-                  <button className="pericolo" onClick={() => elimina(x)}>Elimina</button>
+                  <BottoneIcona icona="modifica" titolo="Modifica" onClick={() => setA({ ...x })} />
+                  <BottoneIcona pericolo icona="elimina" titolo="Elimina" onClick={() => elimina(x)} />
                 </td>
               </tr>
             ))}

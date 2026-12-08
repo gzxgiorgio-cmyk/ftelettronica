@@ -8,6 +8,7 @@ const api = {
   mostraCartellaDati: (): Promise<void> => ipcRenderer.invoke('archivio:cartella'),
   esportaBackup: (): Promise<boolean> => ipcRenderer.invoke('archivio:esporta'),
   importaBackup: (): Promise<Archivio | null> => ipcRenderer.invoke('archivio:importa'),
+  schemaXsd: (): Promise<string> => ipcRenderer.invoke('xsd:testo'),
   validaXml: (xml: string): Promise<EsitoValidazione> => ipcRenderer.invoke('xml:valida', xml),
   apriXml: (): Promise<{ nome: string; contenuto: Uint8Array }[]> => ipcRenderer.invoke('xml:apri'),
   salvaPdf: (html: string, nomeFile: string): Promise<string | null> => ipcRenderer.invoke('pdf:salva', html, nomeFile),

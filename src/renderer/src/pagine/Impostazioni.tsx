@@ -16,6 +16,8 @@ import {
 import { nuovoId } from '../../../core/archivio'
 import { dataIt, impostazioniDi, oggi, useArchivio } from '../archivio'
 import { Riquadro, Scelta, Spunta, Testo } from '../campi'
+import { BottoneIcona } from '../icone'
+import { EditorCampiAvanzati, useSchema } from '../campiAvanzati'
 
 const SCHEDE = {
   parametri: 'Parametri documenti',
@@ -158,6 +160,16 @@ export function PaginaImpostazioni() {
             <Spunta etichetta="Scrivi i dati di pagamento nell’XML" valore={p.datiPagamentoXml} cambia={setP('datiPagamentoXml')} aiuto="Modalità, scadenze, importi e IBAN. Consigliato." />
             <Spunta etichetta="Allega la copia di cortesia PDF dentro l’XML" valore={p.allegaPdf} cambia={setP('allegaPdf')} aiuto="Il cliente la vede aprendo la fattura. Il file XML diventa più pesante (limite SdI 5 MB)." />
           </Riquadro>
+          <Riquadro titolo="Aspetto">
+            <label className="campo">
+              <span>Stile delle icone</span>
+              <select value={p.stileIcone ?? 'linea'} onChange={(e) => setP('stileIcone')(e.target.value as 'linea' | 'pieno' | 'duotono')}>
+                <option value="linea">Linea (contorno blu)</option>
+                <option value="pieno">Pieno (icona bianca su blu)</option>
+                <option value="duotono">Duotono (fondo azzurro)</option>
+              </select>
+            </label>
+          </Riquadro>
           <Riquadro titolo="Copia di cortesia PDF">
             <label className="campo">
               <span>Colore</span>
@@ -195,7 +207,7 @@ export function PaginaImpostazioni() {
 
       {errore && <p className="messaggio errore">{errore}</p>}
       <div className="barra-azioni fissa">
-        <button className="primario" onClick={salva} disabled={stato !== 'modificato'}>Salva impostazioni</button>
+        <BottoneIcona primario icona="salva" titolo="Salva impostazioni" testo="Salva impostazioni" onClick={salva} disabled={stato !== 'modificato'} />
         {stato === 'salvato' && <span className="ok">Salvato ✓</span>}
         {stato === 'modificato' && <span className="nota">Modifiche non salvate</span>}
       </div>
@@ -209,6 +221,8 @@ interface Sezione {
 }
 
 function TipiDocumento({ imp, cambia, sezionali }: Sezione & { sezionali: string[] }) {
+  const schema = useSchema()
+  const [conCampi, setConCampi] = useState<string | null>(null)
   const predefiniti = new Set(TIPI_DOCUMENTO_PREDEFINITI.map((t) => t.id))
   const set = (i: number, t: Partial<TipoDocumentoDitta>) =>
     cambia({
@@ -221,14 +235,14 @@ function TipiDocumento({ imp, cambia, sezionali }: Sezione & { sezionali: string
     <section className="riquadro">
       <header>
         <h2>Tipi di documento usati dalla ditta</h2>
-        <button onClick={aggiungi}>+ Nuovo tipo</button>
+        <BottoneIcona icona="aggiungi" titolo="Nuovo tipo" testo="Nuovo tipo" onClick={aggiungi} />
       </header>
       <p className="nota">
         Solo i tipi attivi compaiono in “Nuova fattura”. Il prioritario è quello proposto. La <strong>prefattura</strong> non è un documento fiscale: niente XML, numerazione propria (n/PF/anno).
       </p>
       <table className="tabella compatta">
         <thead>
-          <tr><th>Attivo</th><th>Descrizione</th><th>Codice</th><th title="Proposto per primo">Prior.</th><th>Descrizione in stampa</th><th>Particolare</th><th>Registro</th><th /></tr>
+          <tr><th>Attivo</th><th>Descrizione</th><th>Codice</th><th title="Proposto per primo">Prior.</th><th>Descrizione in stampa</th><th>Particolare</th><th>Registro</th><th title="Campi avanzati predefiniti">Campi</th><th /></tr>
         </thead>
         <tbody>
           {imp.tipiDocumento.map((t, i) => (
@@ -261,15 +275,28 @@ function TipiDocumento({ imp, cambia, sezionali }: Sezione & { sezionali: string
                   </select>
                 )}
               </td>
+              <td>
+                <BottoneIcona icona="campi" titolo="Campi avanzati proposti in ogni documento di questo tipo" attivo={!!t.campiAggiuntivi?.length} testo={t.campiAggiuntivi?.length ? String(t.campiAggiuntivi.length) : undefined} onClick={() => setConCampi(conCampi === t.id ? null : t.id)} />
+              </td>
               <td className="azioni">
                 {!predefiniti.has(t.id) && (
-                  <button className="pericolo" onClick={() => cambia({ ...imp, tipiDocumento: imp.tipiDocumento.filter((_, j) => j !== i) })}>✕</button>
+                  <BottoneIcona pericolo icona="elimina" titolo="Elimina" onClick={() => cambia({ ...imp, tipiDocumento: imp.tipiDocumento.filter((_, j) => j !== i) })} />
                 )}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      {conCampi && (() => {
+        const i = imp.tipiDocumento.findIndex((t) => t.id === conCampi)
+        const t = imp.tipiDocumento[i]
+        return t ? (
+          <div className="riquadro" style={{ marginTop: 12 }}>
+            <strong>Campi avanzati predefiniti per “{t.descrizione}”</strong>
+            <EditorCampiAvanzati ambito="documento" schema={schema} campi={t.campiAggiuntivi} cambia={(c) => set(i, { campiAggiuntivi: c })} />
+          </div>
+        ) : null
+      })()}
       <p className="nota">I registri (sezionali) si creano in “I miei dati → Numerazione e sezionali”.</p>
     </section>
   )
@@ -308,7 +335,7 @@ function Pagamenti({ imp, cambia, conti }: Sezione & { conti: [string, string][]
       <section className="riquadro">
         <header>
           <h2>Condizioni di pagamento</h2>
-          <button onClick={() => cambia({ ...imp, condizioni: [...imp.condizioni, { id: nuovoId(), descrizione: 'Nuova condizione', giorni: [30], fineMese: true }] })}>+ Nuova condizione</button>
+          <BottoneIcona icona="aggiungi" titolo="Nuova condizione" testo="Nuova condizione" onClick={() => cambia({ ...imp, condizioni: [...imp.condizioni, { id: nuovoId(), descrizione: 'Nuova condizione', giorni: [30], fineMese: true }] })} />
         </header>
         <p className="nota">
           Ogni condizione genera le rate: giorni separati da virgola (0 = alla data fattura). “Fine mese”: la scadenza cade a fine del mese (30 gg = fine mese successivo).
@@ -347,7 +374,7 @@ function Pagamenti({ imp, cambia, conti }: Sezione & { conti: [string, string][]
                 )}
                 <td className="tenue">{c.giorni.length ? dateScadenza(c, esempio).map(dataIt).join(' · ') : '—'}</td>
                 <td className="azioni">
-                  {!c.sistema && <button className="pericolo" onClick={() => cambia({ ...imp, condizioni: imp.condizioni.filter((_, j) => j !== i) })}>✕</button>}
+                  {!c.sistema && <BottoneIcona pericolo icona="elimina" titolo="Elimina" onClick={() => cambia({ ...imp, condizioni: imp.condizioni.filter((_, j) => j !== i) })} />}
                 </td>
               </tr>
             ))}
@@ -364,7 +391,7 @@ function PianoConti({ imp, cambia }: Sezione) {
     <section className="riquadro">
       <header>
         <h2>Piano dei conti</h2>
-        <button onClick={() => cambia({ ...imp, pianoConti: [...imp.pianoConti, { codice: '', descrizione: '', tipo: 'Economico', attivo: true }] })}>+ Nuovo conto</button>
+        <BottoneIcona icona="aggiungi" titolo="Nuovo conto" testo="Nuovo conto" onClick={() => cambia({ ...imp, pianoConti: [...imp.pianoConti, { codice: '', descrizione: '', tipo: 'Economico', attivo: true }] })} />
       </header>
       <p className="nota">Precodifica dei conti per la prima nota. Usa gli stessi codici del programma di contabilità o del commercialista, così l’importazione è diretta.</p>
       <table className="tabella compatta">
@@ -380,7 +407,7 @@ function PianoConti({ imp, cambia }: Sezione) {
                   {TIPI_CONTO.map((t) => <option key={t}>{t}</option>)}
                 </select>
               </td>
-              <td className="azioni"><button className="pericolo" onClick={() => cambia({ ...imp, pianoConti: imp.pianoConti.filter((_, j) => j !== i) })}>✕</button></td>
+              <td className="azioni"><BottoneIcona pericolo icona="elimina" titolo="Elimina" onClick={() => cambia({ ...imp, pianoConti: imp.pianoConti.filter((_, j) => j !== i) })} /></td>
             </tr>
           ))}
         </tbody>

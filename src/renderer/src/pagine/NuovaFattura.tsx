@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { Archivio, FatturaArchiviata, numeroGiaUsato, nuovoId, prossimoNumero, prossimoProgressivo } from '../../../core/archivio'
 import { Calcolo, calcolaFattura } from '../../../core/calcoli'
 import { CODICI_IVA, riferimentoNormativo, trovaCodiceIva } from '../../../core/codiciIva'
@@ -13,6 +13,9 @@ import { DatiFattura, Fattura, Pagamento, Riga } from '../../../core/tipi'
 import type { ErroreValidazione } from '../../../core/validazione'
 import { aggiungiGiorni, dataIt, impostazioniDi, nomeCliente, oggi, opzioniCortesia, useArchivio } from '../archivio'
 import { Riquadro, Scelta, Spunta, Testo } from '../campi'
+import { BottoneIcona } from '../icone'
+import { EditorCampiAvanzati, useSchema } from '../campiAvanzati'
+import { unisciCampi } from '../../../core/campiAvanzati'
 
 /** Registro delle prefatture: numerazione propria, non fiscale. */
 const REGISTRO_PREFATTURE = 'PF'
@@ -39,6 +42,8 @@ function conTipo(a: Archivio, f: Fattura, t: TipoDocumentoDitta): Fattura {
     prefattura: t.prefattura || undefined,
     sezionale: registro,
     numero: prossimoNumero(a, f.data, registro),
+    // I campi avanzati predefiniti del tipo documento si aggiungono a quelli già inseriti.
+    campiAggiuntivi: t.campiAggiuntivi?.length ? unisciCampi(t.campiAggiuntivi, f.campiAggiuntivi) : f.campiAggiuntivi,
     righe: t.particolare === 'margine' ? f.righe.map((r) => ({ ...r, codiceIva: '00-MARG' })) : f.righe,
   }
 }
@@ -96,6 +101,8 @@ export function PaginaNuovaFattura() {
     return t ? { ...b, tipoDitta: t.id } : b
   })
   const [esito, setEsito] = useState<Esito | null>(null)
+  const schema = useSchema()
+  const [rigaAvanzata, setRigaAvanzata] = useState<number | null>(null)
   const [lavoro, setLavoro] = useState(false)
 
   const cedente = archivio.cedente
@@ -171,6 +178,7 @@ export function PaginaNuovaFattura() {
       setF({
         ...f,
         pagamento: f.pagamento || f.tipoDocumento !== 'TD04' ? pagamento : undefined,
+        campiAggiuntivi: c.campiAggiuntivi?.length ? unisciCampi(c.campiAggiuntivi, f.campiAggiuntivi) : f.campiAggiuntivi,
         righe: c.codiceIvaPredefinito && !margine ? f.righe.map((r) => ({ ...r, codiceIva: c.codiceIvaPredefinito! })) : f.righe,
       })
     }
@@ -196,8 +204,19 @@ export function PaginaNuovaFattura() {
         setEsito({ tipo: 'problemi', problemi })
         return
       }
-      const opzioni = { esenteBollo: p.esenteBollo }
-      let r = generaFattura(dati, opzioni)
+      const usaCampi = !!f.campiAggiuntivi?.length || f.righe.some((x) => x.campiAggiuntivi?.length)
+      if (usaCampi && !schema) {
+        setEsito({ tipo: 'problemi', problemi: [{ livello: 'errore', campo: 'campi', messaggio: 'Schema dei campi avanzati non ancora caricato: riprova tra un attimo.' }] })
+        return
+      }
+      const opzioni = { esenteBollo: p.esenteBollo, schema: schema ?? undefined }
+      let r: ReturnType<typeof generaFattura>
+      try {
+        r = generaFattura(dati, opzioni)
+      } catch (e) {
+        setEsito({ tipo: 'problemi', problemi: [{ livello: 'errore', campo: 'campi', messaggio: 'Campi avanzati: ' + (e as Error).message }] })
+        return
+      }
       const pdfHtml = () => copiaCortesia(dati, r.calcolo, opzioniCortesia(archivio, dati))
       if (!fattura.prefattura) {
         if (p.allegaPdf) {
@@ -265,9 +284,7 @@ export function PaginaNuovaFattura() {
           {esito.percorso ? ` salvato in ${esito.percorso}.` : ' archiviata (salvataggio file annullato: puoi rifarlo da “Fatture emesse”).'}
           {' '}Ora puoi caricarla sul portale “Fatture e Corrispettivi” o inviarla con il tuo intermediario.
           <div className="barra-azioni">
-            <button onClick={() => window.api.salvaPdf(copiaCortesia(esito.dati, esito.calcolo, opzioniCortesia(archivio, esito.dati)), esito.nomeFile.replace(/\.xml$/, '') + '.pdf')}>
-              Salva copia di cortesia PDF
-            </button>
+            <BottoneIcona icona="pdf" titolo="Salva copia di cortesia PDF" testo="Copia di cortesia PDF" onClick={() => window.api.salvaPdf(copiaCortesia(esito.dati, esito.calcolo, opzioniCortesia(archivio, esito.dati)), esito.nomeFile.replace(/\.xml$/, '') + '.pdf')} />
           </div>
         </div>
       )}
@@ -333,8 +350,8 @@ export function PaginaNuovaFattura() {
                 ))}
               </select>
             )}
-            <button onClick={aggiungiRiga}>+ Riga vuota</button>
-            <button onClick={aggiungiCommento}>+ Commento</button>
+            <BottoneIcona icona="aggiungi" titolo="Riga vuota" testo="Riga" onClick={aggiungiRiga} />
+            <BottoneIcona icona="commento" titolo="Riga di commento" testo="Commento" onClick={aggiungiCommento} />
           </div>
         </header>
         {f.righe.length === 0 ? (
@@ -355,10 +372,11 @@ export function PaginaNuovaFattura() {
                     <input value={r.descrizione} placeholder="Testo del commento (es. estremi DDT)" onChange={(e) => setRiga(i, { descrizione: e.target.value })} />
                   </td>
                   <td className="tenue">commento</td>
-                  <td><button className="pericolo" onClick={() => set('righe')(f.righe.filter((_, j) => j !== i))}>✕</button></td>
+                  <td className="azioni"><BottoneIcona pericolo icona="elimina" titolo="Togli la riga" onClick={() => set('righe')(f.righe.filter((_, j) => j !== i))} /></td>
                 </tr>
               ) : (
-                <tr key={i}>
+                <Fragment key={i}>
+                <tr>
                   <td><input value={r.descrizione} onChange={(e) => setRiga(i, { descrizione: e.target.value })} /></td>
                   <td className="stretto"><input value={r.quantita ?? ''} onChange={(e) => setRiga(i, { quantita: e.target.value })} /></td>
                   <td className="stretto"><input value={r.unitaMisura ?? ''} onChange={(e) => setRiga(i, { unitaMisura: e.target.value })} /></td>
@@ -374,8 +392,26 @@ export function PaginaNuovaFattura() {
                     <td><input type="checkbox" checked={r.ritenuta ?? r.codiceIva !== '00-ESCL'} onChange={(e) => setRiga(i, { ritenuta: e.target.checked })} /></td>
                   )}
                   <td className="num">{calcolo?.righe[i] ? euro(calcolo.righe[i].prezzoTotale) : '—'}</td>
-                  <td><button className="pericolo" onClick={() => set('righe')(f.righe.filter((_, j) => j !== i))}>✕</button></td>
+                  <td className="azioni">
+                    <BottoneIcona
+                      icona="campi"
+                      titolo="Campi avanzati della riga (2.2.1.x: periodo, codice articolo, altri dati gestionali…)"
+                      attivo={!!r.campiAggiuntivi?.length || rigaAvanzata === i}
+                      testo={r.campiAggiuntivi?.length ? String(r.campiAggiuntivi.length) : undefined}
+                      onClick={() => setRigaAvanzata(rigaAvanzata === i ? null : i)}
+                    />
+                    <BottoneIcona pericolo icona="elimina" titolo="Togli la riga" onClick={() => { setRigaAvanzata(null); set('righe')(f.righe.filter((_, j) => j !== i)) }} />
+                  </td>
                 </tr>
+                {rigaAvanzata === i && (
+                  <tr className="dettaglio">
+                    <td colSpan={9 + (conIvaInclusa ? 1 : 0) + (ritenutaPossibile ? 1 : 0)}>
+                      <strong>Campi avanzati della riga {i + 1}</strong>
+                      <EditorCampiAvanzati ambito="riga" schema={schema} campi={r.campiAggiuntivi} cambia={(c) => setRiga(i, { campiAggiuntivi: c })} />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -428,6 +464,18 @@ export function PaginaNuovaFattura() {
           largo
         />}
       </Riquadro>
+
+      <details className="riquadro" open={!!f.campiAggiuntivi?.length}>
+        <summary>
+          <strong>Campi avanzati del documento</strong>
+          {f.campiAggiuntivi?.length ? ` (${f.campiAggiuntivi.length})` : ''} <span className="tenue">– dati contratto, ordine d'acquisto, CIG/CUP, trasporto… con la numerazione delle specifiche (es. 2.1.3.2)</span>
+        </summary>
+        <p className="nota">
+          Per i campi che l'app non compila da sola. Ogni valore è controllato con lo schema ufficiale e finisce nel punto giusto dell'XML. Nei blocchi ripetibili (es. 2.1.3 DatiContratto)
+          i campi con lo stesso <em>gruppo</em> formano un blocco. Un campo singolo già scritto dall'app viene sostituito.
+        </p>
+        <EditorCampiAvanzati ambito="documento" schema={schema} campi={f.campiAggiuntivi} cambia={set('campiAggiuntivi')} />
+      </details>
 
       {calcolo && calcolo.riepiloghi.some((g) => g.natura) && (
         <Riquadro titolo="Riferimenti normativi">
@@ -496,9 +544,7 @@ export function PaginaNuovaFattura() {
       )}
 
       <div className="barra-azioni">
-        <button className="primario" disabled={!cliente || f.righe.length === 0 || lavoro} onClick={crea}>
-          {lavoro ? 'Creo…' : f.prefattura ? 'Crea prefattura PDF' : 'Crea fattura XML'}
-        </button>
+        <BottoneIcona primario icona={f.prefattura ? 'pdf' : 'xml'} titolo={f.prefattura ? 'Crea prefattura PDF' : 'Crea fattura XML'} testo={lavoro ? 'Creo…' : f.prefattura ? 'Crea prefattura PDF' : 'Crea fattura XML'} disabled={!cliente || f.righe.length === 0 || lavoro} onClick={crea} />
         {!f.prefattura && <span className="nota">Progressivo invio: {prossimoProgressivo(archivio)}{p.allegaPdf ? ' · PDF allegato nell’XML' : ''}</span>}
       </div>
     </div>
