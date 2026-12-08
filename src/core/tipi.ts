@@ -113,7 +113,7 @@ export interface Articolo {
 export interface Riga {
   /** Campi del tracciato non gestiti dall'app, numerati come nelle specifiche (2.2.1.x). */
   campiAggiuntivi?: CampoAggiuntivo[]
-  /** Codice articolo (solo per stampe e DDT). */
+  /** Codice articolo: va nell'XML (2.2.1.3, CodiceTipo INTERNO) e nelle stampe. */
   codiceArticolo?: string
   descrizione: string
   quantita?: string // stringhe decimali con il punto, es. "1.5"

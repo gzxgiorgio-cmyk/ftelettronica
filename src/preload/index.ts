@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Archivio } from '../core/archivio'
+import type { RegistroAziende } from '../core/aziende'
+import type { UtentePubblico } from '../core/utenti'
 import type { EsitoValidazione } from '../core/validazione'
 
 const api = {
@@ -8,6 +10,20 @@ const api = {
   mostraCartellaDati: (): Promise<void> => ipcRenderer.invoke('archivio:cartella'),
   esportaBackup: (): Promise<boolean> => ipcRenderer.invoke('archivio:esporta'),
   importaBackup: (): Promise<Archivio | null> => ipcRenderer.invoke('archivio:importa'),
+  stato: (): Promise<{ primoAvvio: boolean; utente: UtentePubblico | null }> => ipcRenderer.invoke('sessione:stato'),
+  creaAmministratore: (nome: string, password: string): Promise<UtentePubblico> => ipcRenderer.invoke('sessione:primo', nome, password),
+  accedi: (nome: string, password: string): Promise<UtentePubblico> => ipcRenderer.invoke('sessione:accedi', nome, password),
+  esci: (): Promise<void> => ipcRenderer.invoke('sessione:esci'),
+  cambiaPassword: (vecchia: string, nuova: string): Promise<void> => ipcRenderer.invoke('sessione:password', vecchia, nuova),
+  utenti: (): Promise<UtentePubblico[]> => ipcRenderer.invoke('utenti:elenco'),
+  salvaUtente: (d: { id?: string; nome: string; password?: string; amministratore: boolean; aziende: string[] }): Promise<UtentePubblico[]> =>
+    ipcRenderer.invoke('utenti:salva', d),
+  eliminaUtente: (id: string): Promise<UtentePubblico[]> => ipcRenderer.invoke('utenti:elimina', id),
+  aziende: (): Promise<RegistroAziende> => ipcRenderer.invoke('aziende:elenco'),
+  attivaAzienda: (id: string): Promise<{ registro: RegistroAziende; archivio: Archivio }> => ipcRenderer.invoke('aziende:attiva', id),
+  nuovaAzienda: (nome: string, copiaImpostazioni: boolean, copiaArticoli: boolean): Promise<{ registro: RegistroAziende; archivio: Archivio }> =>
+    ipcRenderer.invoke('aziende:nuova', nome, copiaImpostazioni, copiaArticoli),
+  eliminaAzienda: (id: string): Promise<{ registro: RegistroAziende; archivio: Archivio }> => ipcRenderer.invoke('aziende:elimina', id),
   schemaXsd: (): Promise<string> => ipcRenderer.invoke('xsd:testo'),
   validaXml: (xml: string): Promise<EsitoValidazione> => ipcRenderer.invoke('xml:valida', xml),
   apriXml: (): Promise<{ nome: string; contenuto: Uint8Array }[]> => ipcRenderer.invoke('xml:apri'),
