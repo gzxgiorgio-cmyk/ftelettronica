@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { CSSProperties, useEffect, useState } from 'react'
+import { Icona } from './icone'
 import { Archivio } from '../../core/archivio'
 import { ArchivioContext, Bozza } from './archivio'
 import { PaginaArticoli } from './pagine/Articoli'
@@ -13,18 +14,19 @@ import { PaginaMieiDati } from './pagine/MieiDati'
 import { PaginaNuovaFattura } from './pagine/NuovaFattura'
 import { PaginaScadenze } from './pagine/Scadenze'
 
+/** Pagine del menu: gruppo, e colore che caratterizza la sezione. */
 const PAGINE = {
-  nuova: 'Nuova fattura',
-  fatture: 'Fatture emesse',
-  ddt: 'DDT',
-  importa: 'Importa XML',
-  scadenze: 'Scadenze',
-  incassi: 'Incassi',
-  clienti: 'Clienti',
-  articoli: 'Articoli',
-  codici: 'Codici IVA',
-  dati: 'I miei dati',
-  impostazioni: 'Impostazioni',
+  nuova: { titolo: 'Nuova fattura', gruppo: 'Documenti', colore: '#2563eb' },
+  fatture: { titolo: 'Fatture emesse', gruppo: 'Documenti', colore: '#4f46e5' },
+  ddt: { titolo: 'DDT', gruppo: 'Documenti', colore: '#0d9488' },
+  importa: { titolo: 'Importa XML', gruppo: 'Documenti', colore: '#0891b2' },
+  scadenze: { titolo: 'Scadenze', gruppo: 'Incassi', colore: '#ea580c' },
+  incassi: { titolo: 'Incassi', gruppo: 'Incassi', colore: '#16a34a' },
+  clienti: { titolo: 'Clienti', gruppo: 'Anagrafiche', colore: '#7c3aed' },
+  articoli: { titolo: 'Articoli', gruppo: 'Anagrafiche', colore: '#c026d3' },
+  codici: { titolo: 'Codici IVA', gruppo: 'Configurazione', colore: '#0284c7' },
+  dati: { titolo: 'I miei dati', gruppo: 'Configurazione', colore: '#e11d48' },
+  impostazioni: { titolo: 'Impostazioni', gruppo: 'Configurazione', colore: '#475569' },
 } as const
 export type Pagina = keyof typeof PAGINE
 
@@ -52,14 +54,29 @@ export function App() {
     <ArchivioContext.Provider value={{ archivio, aggiorna, vai: setPagina, bozza, apriBozza: (b) => { setBozza(b); if (b) { setNBozza((n) => n + 1); setPagina('nuova') } } }}>
       <div className="app">
         <nav className="menu">
-          <div className="logo">FT Elettronica</div>
-          {(Object.keys(PAGINE) as Pagina[]).map((p) => (
-            <button key={p} className={p === pagina ? 'attivo' : ''} onClick={() => setPagina(p)}>
-              {PAGINE[p]}
-            </button>
+          <div className="logo">
+            <span className="marchio">FT</span>
+            <span>
+              FT Elettronica
+              <small>Fatture e DDT</small>
+            </span>
+          </div>
+          {[...new Set(Object.values(PAGINE).map((x) => x.gruppo))].map((g) => (
+            <div key={g} className="gruppo-menu">
+              <div className="titolo-gruppo">{g}</div>
+              {(Object.keys(PAGINE) as Pagina[])
+                .filter((k) => PAGINE[k].gruppo === g)
+                .map((k) => (
+                  <button key={k} className={k === pagina ? 'attivo' : ''} onClick={() => setPagina(k)} style={{ '--accento': PAGINE[k].colore } as CSSProperties}>
+                    <span className="icona"><Icona nome={k} /></span>
+                    {PAGINE[k].titolo}
+                  </button>
+                ))}
+            </div>
           ))}
         </nav>
-        <main className="contenuto">
+        <main className="contenuto" style={{ '--accento': PAGINE[pagina].colore } as CSSProperties} data-pagina={pagina}>
+          <div className="fascia" />
           {pagina === 'nuova' && <PaginaNuovaFattura key={nBozza} />}
           {pagina === 'fatture' && <PaginaFatture />}
           {pagina === 'importa' && <PaginaImporta />}
