@@ -32,6 +32,8 @@ export interface FatturaArchiviata {
   totale: string
   netto: string
   scadenze: Scadenza[]
+  /** Ultima modifica dopo la creazione (tasto "Modifica" in Fatture emesse). */
+  modificataIl?: string
 }
 
 /** Registro di numerazione aggiuntivo (sezionale), es. "A" per un'attività separata. */
@@ -92,14 +94,63 @@ export function prossimoNumero(a: Archivio, data: string, sezionale?: string): s
 }
 
 /** Esiste già un documento con lo stesso numero, nello stesso anno e registro? */
-export function numeroGiaUsato(a: Archivio, numero: string, data: string, sezionale?: string): boolean {
+export function numeroGiaUsato(a: Archivio, numero: string, data: string, sezionale?: string, escludiId?: string): boolean {
   const anno = data.slice(0, 4)
   const s = registro(sezionale)
   const norm = numero.trim().toUpperCase()
   return a.fatture.some(
     (f) =>
+      f.id !== escludiId &&
       f.dati.fattura.data.slice(0, 4) === anno &&
       registro(f.dati.fattura.sezionale) === s &&
       f.dati.fattura.numero.trim().toUpperCase() === norm,
   )
+}
+
+/**
+ * Scadenze della fattura modificata: quelle nuove, con gli incassi già registrati riportati
+ * sulla rata nella stessa posizione (quelli in più finiscono sull'ultima rata).
+ */
+export function riportaIncassi(vecchie: Scadenza[], nuove: Scadenza[]): Scadenza[] {
+  if (!nuove.length) return nuove
+  return nuove.map((s, i) => {
+    const ultima = i === nuove.length - 1
+    const da = ultima ? vecchie.slice(i) : vecchie[i] ? [vecchie[i]] : []
+    return {
+      ...s,
+      id: vecchie[i]?.id ?? s.id,
+      incassi: da.flatMap((x) => x.incassi),
+      chiusaManualmente: vecchie[i]?.chiusaManualmente || undefined,
+    }
+  })
+}
+
+/** Sostituisce una fattura dell'archivio con la versione modificata, nella stessa posizione. */
+export function sostituisciFattura(a: Archivio, modificata: FatturaArchiviata): Archivio {
+  return { ...a, fatture: a.fatture.map((f) => (f.id === modificata.id ? modificata : f)) }
+}
+
+/**
+ * Imposta il conto ricavo di una riga di una fattura archiviata. Il conto serve solo alla
+ * contabilità (prima nota) e non entra nell'XML: il file già creato resta valido.
+ * Con indice null il conto va su tutte le righe (non di commento).
+ */
+export function impostaContoRicavo(a: Archivio, fatturaId: string, indice: number | null, conto: string | undefined): Archivio {
+  return {
+    ...a,
+    fatture: a.fatture.map((f) =>
+      f.id !== fatturaId
+        ? f
+        : {
+            ...f,
+            dati: {
+              ...f.dati,
+              fattura: {
+                ...f.dati.fattura,
+                righe: f.dati.fattura.righe.map((r, i) => ((indice === null ? !r.commento : i === indice) ? { ...r, contoRicavo: conto || undefined } : r)),
+              },
+            },
+          },
+    ),
+  }
 }

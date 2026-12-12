@@ -227,7 +227,7 @@ function ModuloDdt(p: { ddt: Ddt; salva: (d: Ddt) => void; annulla: () => void }
         {d.righe.length === 0 ? (
           <p className="vuoto">Nessuna riga.</p>
         ) : (
-          <table className="tabella righe">
+          <table className="tabella righe righe-editabili">
             <thead><tr><th className="cod">Codice</th><th className="descr">Descrizione</th><th className="q">Q.tà</th><th className="um">U.M.</th><th className="prezzo">Prezzo €</th><th className="iva">Codice IVA</th><th className="del" /></tr></thead>
             <tbody>
               {d.righe.map((r, i) => (

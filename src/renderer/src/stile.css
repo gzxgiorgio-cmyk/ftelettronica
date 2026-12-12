@@ -320,28 +320,42 @@ button.ico.con-testo { padding: 0 12px 0 10px; }
 .intera { grid-column: 1 / -1; }
 
 /* ---------------- Righe: più spazio alla descrizione ---------------- */
-.righe { table-layout: fixed; width: 100%; }
-.righe th, .righe td { padding-left: 5px; padding-right: 5px; }
-.righe th:first-child, .righe td:first-child { padding-left: 10px; }
-.righe th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.righe th.cod { width: 84px; }
-.righe th.descr { width: auto; }
-.righe th.q { width: 54px; }
-.righe th.um { width: 50px; }
-.righe th.prezzo { width: 86px; }
-.righe th.sc { width: 52px; }
-.righe th.inc { width: 44px; }
-.righe th.iva { width: 98px; }
-.righe th.rit { width: 36px; }
-.righe th.tot { width: 76px; }
-.righe th.az { width: 76px; }
-.righe th.del { width: 46px; }
-.righe td { vertical-align: top; }
-.righe td.num, .righe td.tenue { padding-top: 14px; }
-.righe td input[type=checkbox] { margin-top: 10px; }
-.righe input, .righe select { padding-left: 6px; padding-right: 4px; }
+.righe-editabili { table-layout: fixed; width: 100%; }
+.righe-editabili th, .righe-editabili td { padding-left: 5px; padding-right: 5px; }
+.righe-editabili th:first-child, .righe-editabili td:first-child { padding-left: 10px; }
+.righe-editabili th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.righe-editabili th.cod { width: 84px; }
+.righe-editabili th.descr { width: auto; }
+.righe-editabili th.q { width: 54px; }
+.righe-editabili th.um { width: 50px; }
+.righe-editabili th.prezzo { width: 86px; }
+.righe-editabili th.sc { width: 52px; }
+.righe-editabili th.inc { width: 44px; }
+.righe-editabili th.iva { width: 98px; }
+.righe-editabili th.rit { width: 36px; }
+.righe-editabili th.tot { width: 76px; }
+.righe-editabili th.az { width: 76px; }
+.righe-editabili th.del { width: 46px; }
+.righe-editabili td { vertical-align: top; }
+.righe-editabili td.num, .righe-editabili td.tenue { padding-top: 14px; }
+.righe-editabili td input[type=checkbox] { margin-top: 10px; }
+.righe-editabili input, .righe-editabili select { padding-left: 6px; padding-right: 4px; }
 /* La descrizione va a capo e cresce mentre scrivi (fino a 6 righe, poi scorre). */
-.righe textarea.descrizione {
+.righe-editabili textarea.descrizione {
   width: 100%; display: block; resize: none; field-sizing: content; min-height: 34px; max-height: calc(6 * 1.4em + 16px);
   font: inherit; line-height: 1.4; padding: 6px 10px; border: 1px solid #d6dce6; border-radius: 8px; background: #fff; color: inherit;
 }
+
+/* Fatture emesse: righe della fattura apribili dall'elenco, con il conto di ricavo */
+.espandi { border: 0; background: transparent; padding: 4px; border-radius: 6px; color: var(--tenue); cursor: pointer; display: inline-flex; }
+.espandi:hover { background: var(--tinta); color: var(--accento); }
+.espandi svg { transition: transform .15s; }
+.espandi.aperto svg { transform: rotate(90deg); }
+.tabella tr.aperta > td { background: var(--tinta); }
+.righe-fattura > td { padding: 10px 14px 14px; }
+.righe-fattura .tabella { margin-bottom: 8px; font-size: 13px; color: inherit; }
+.righe-fattura .tabella td { background: var(--carta); }
+.righe-fattura select { max-width: 320px; }
+.righe-fattura select.da-scegliere { color: var(--tenue); font-style: italic; }
+.righe-fattura .nota { margin: 4px 0 0; }
+.etichetta-avviso { margin-left: 8px; padding: 1px 7px; border-radius: 10px; font-size: 11px; background: #fff5e0; color: var(--avviso); border: 1px solid #fde68a; white-space: nowrap; }
