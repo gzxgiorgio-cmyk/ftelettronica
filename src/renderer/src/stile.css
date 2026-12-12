@@ -319,6 +319,33 @@ button.ico.con-testo { padding: 0 12px 0 10px; }
 .menu .gruppo-menu button .icona { width: 26px; height: 26px; }
 .intera { grid-column: 1 / -1; }
 
+/* ---------------- Righe: più spazio alla descrizione ---------------- */
+.righe-editabili { table-layout: fixed; width: 100%; }
+.righe-editabili th, .righe-editabili td { padding-left: 5px; padding-right: 5px; }
+.righe-editabili th:first-child, .righe-editabili td:first-child { padding-left: 10px; }
+.righe-editabili th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.righe-editabili th.cod { width: 84px; }
+.righe-editabili th.descr { width: auto; }
+.righe-editabili th.q { width: 54px; }
+.righe-editabili th.um { width: 50px; }
+.righe-editabili th.prezzo { width: 86px; }
+.righe-editabili th.sc { width: 52px; }
+.righe-editabili th.inc { width: 44px; }
+.righe-editabili th.iva { width: 98px; }
+.righe-editabili th.rit { width: 36px; }
+.righe-editabili th.tot { width: 76px; }
+.righe-editabili th.az { width: 76px; }
+.righe-editabili th.del { width: 46px; }
+.righe-editabili td { vertical-align: top; }
+.righe-editabili td.num, .righe-editabili td.tenue { padding-top: 14px; }
+.righe-editabili td input[type=checkbox] { margin-top: 10px; }
+.righe-editabili input, .righe-editabili select { padding-left: 6px; padding-right: 4px; }
+/* La descrizione va a capo e cresce mentre scrivi (fino a 6 righe, poi scorre). */
+.righe-editabili textarea.descrizione {
+  width: 100%; display: block; resize: none; field-sizing: content; min-height: 34px; max-height: calc(6 * 1.4em + 16px);
+  font: inherit; line-height: 1.4; padding: 6px 10px; border: 1px solid #d6dce6; border-radius: 8px; background: #fff; color: inherit;
+}
+
 /* Fatture emesse: righe della fattura apribili dall'elenco, con il conto di ricavo */
 .espandi { border: 0; background: transparent; padding: 4px; border-radius: 6px; color: var(--tenue); cursor: pointer; display: inline-flex; }
 .espandi:hover { background: var(--tinta); color: var(--accento); }

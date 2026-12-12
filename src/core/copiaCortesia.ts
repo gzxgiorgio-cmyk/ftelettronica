@@ -81,8 +81,8 @@ export function copiaCortesia(dati: DatiFattura, c: Calcolo, o: OpzioniCortesia 
   const colore = o.colore || '#1d2330'
   const righe = c.righe
     .map(
-      (r) => r.riga.commento ? `<tr class="commento"><td colspan="6">${esc(r.riga.descrizione)}</td></tr>` : `<tr>
-        <td>${r.riga.codiceArticolo ? `<span class="cod">${esc(r.riga.codiceArticolo)}</span> ` : ''}${esc(r.riga.descrizione)}</td>
+      (r) => r.riga.commento ? `<tr class="commento"><td colspan="6">${esc(r.riga.descrizione).replace(/\n/g, '<br>')}</td></tr>` : `<tr>
+        <td>${r.riga.codiceArticolo ? `<span class="cod">${esc(r.riga.codiceArticolo)}</span> ` : ''}${esc(r.riga.descrizione).replace(/\n/g, '<br>')}</td>
         <td class="n">${qta(r.quantita)} ${esc(r.riga.unitaMisura)}</td>
         <td class="n">${euro(r.prezzoUnitario)}</td>
         <td class="n">${r.sconto ? formatta(r.sconto, 0, 2).replace('.', ',') + '%' : ''}</td>
@@ -166,7 +166,7 @@ export function stampaDdt(d: DatiStampaDdt, o: OpzioniCortesia & { conPrezzi?: b
     .map((r) => {
       const q = r.quantita ?? '1'
       const imp = prezzi && r.prezzoUnitario ? euro(totaleRiga(dec(q), dec(r.prezzoUnitario))) : ''
-      return `<tr><td>${esc(r.codiceArticolo)}</td><td>${esc(r.descrizione)}</td><td>${esc(r.unitaMisura)}</td><td class="n">${esc(q.replace('.', ','))}</td>${prezzi ? `<td class="n">${r.prezzoUnitario ? esc(String(r.prezzoUnitario).replace('.', ',')) : ''}</td><td class="n">${imp}</td>` : ''}</tr>`
+      return `<tr><td>${esc(r.codiceArticolo)}</td><td>${esc(r.descrizione).replace(/\n/g, '<br>')}</td><td>${esc(r.unitaMisura)}</td><td class="n">${esc(q.replace('.', ','))}</td>${prezzi ? `<td class="n">${r.prezzoUnitario ? esc(String(r.prezzoUnitario).replace('.', ',')) : ''}</td><td class="n">${imp}</td>` : ''}</tr>`
     })
     .join('')
   const voce = (k: string, v?: string) => (v ? `<div><small>${k}</small><br>${esc(v)}</div>` : '')

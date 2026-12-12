@@ -12,7 +12,7 @@ export function CampoCodiceArticolo(p: { valore?: string; articoli: Articolo[]; 
         className="codice-articolo"
         list={lista}
         value={p.valore ?? ''}
-        placeholder="Codice"
+        placeholder="Cod."
         onChange={(e) => {
           const v = e.target.value
           const a = trovaPerCodice(p.articoli, v)
