@@ -318,3 +318,17 @@ button.ico.con-testo { padding: 0 12px 0 10px; }
 .menu .gruppo-menu button { padding: 4px 10px; font-size: 13.5px; }
 .menu .gruppo-menu button .icona { width: 26px; height: 26px; }
 .intera { grid-column: 1 / -1; }
+
+/* Fatture emesse: righe della fattura apribili dall'elenco, con il conto di ricavo */
+.espandi { border: 0; background: transparent; padding: 4px; border-radius: 6px; color: var(--tenue); cursor: pointer; display: inline-flex; }
+.espandi:hover { background: var(--tinta); color: var(--accento); }
+.espandi svg { transition: transform .15s; }
+.espandi.aperto svg { transform: rotate(90deg); }
+.tabella tr.aperta > td { background: var(--tinta); }
+.righe-fattura > td { padding: 10px 14px 14px; }
+.righe-fattura .tabella { margin-bottom: 8px; font-size: 13px; color: inherit; }
+.righe-fattura .tabella td { background: var(--carta); }
+.righe-fattura select { max-width: 320px; }
+.righe-fattura select.da-scegliere { color: var(--tenue); font-style: italic; }
+.righe-fattura .nota { margin: 4px 0 0; }
+.etichetta-avviso { margin-left: 8px; padding: 1px 7px; border-radius: 10px; font-size: 11px; background: #fff5e0; color: var(--avviso); border: 1px solid #fde68a; white-space: nowrap; }

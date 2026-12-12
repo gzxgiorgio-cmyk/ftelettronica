@@ -11,6 +11,10 @@ import type { Pagina } from './App'
 export interface Bozza {
   clienteId?: string
   fattura: Fattura
+  /** Id della fattura archiviata da modificare: salvando, la sostituisce invece di aggiungerne una nuova. */
+  modifica?: string
+  /** Cliente com'era in fattura, se non è (più) in rubrica. */
+  cliente?: Cliente
 }
 
 interface Ctx {

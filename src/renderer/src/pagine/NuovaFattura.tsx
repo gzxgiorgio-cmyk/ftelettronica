@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react'
-import { Archivio, FatturaArchiviata, numeroGiaUsato, nuovoId, prossimoNumero, prossimoProgressivo } from '../../../core/archivio'
+import { Archivio, FatturaArchiviata, numeroGiaUsato, nuovoId, prossimoNumero, prossimoProgressivo, riportaIncassi, sostituisciFattura } from '../../../core/archivio'
 import { Calcolo, calcolaFattura } from '../../../core/calcoli'
 import { CODICI_IVA, riferimentoNormativo, trovaCodiceIva } from '../../../core/codiciIva'
 import { Problema, controllaFattura } from '../../../core/controlli'
@@ -9,7 +9,7 @@ import { Impostazioni, TipoDocumentoDitta, dateScadenza } from '../../../core/im
 import { generaFattura } from '../../../core/generaXml'
 import { copiaCortesia } from '../../../core/copiaCortesia'
 import { scadenzaIniziale } from '../../../core/scadenze'
-import { Articolo, DatiFattura, Fattura, Pagamento, Riga } from '../../../core/tipi'
+import { Articolo, Cliente, DatiFattura, Fattura, Pagamento, Riga } from '../../../core/tipi'
 import type { ErroreValidazione } from '../../../core/validazione'
 import { aggiungiGiorni, dataIt, impostazioniDi, nomeCliente, oggi, opzioniCortesia, useArchivio } from '../archivio'
 import { Riquadro, Scelta, Spunta, Testo } from '../campi'
@@ -86,7 +86,7 @@ function pagamentoDa(imp: Impostazioni, pag: Fattura['pagamento'], condizioneId:
 type Esito =
   | { tipo: 'problemi'; problemi: Problema[] }
   | { tipo: 'schema'; errori: ErroreValidazione[] }
-  | { tipo: 'ok'; nomeFile: string; percorso: string | null; dati: DatiFattura; calcolo: Calcolo }
+  | { tipo: 'ok'; nomeFile: string; percorso: string | null; dati: DatiFattura; calcolo: Calcolo; modificata?: boolean }
 
 export function PaginaNuovaFattura() {
   const { archivio, aggiorna, vai, bozza, apriBozza } = useArchivio()
@@ -105,9 +105,13 @@ export function PaginaNuovaFattura() {
   const schema = useSchema()
   const [rigaAvanzata, setRigaAvanzata] = useState<number | null>(null)
   const [lavoro, setLavoro] = useState(false)
+  /** Fattura archiviata che si sta modificando (tasto "Modifica" in Fatture emesse). */
+  const [inModifica, setInModifica] = useState<FatturaArchiviata | undefined>(() => (bozza?.modifica ? archivio.fatture.find((x) => x.id === bozza.modifica) : undefined))
+  /** Cliente della fattura in modifica che non è (più) in rubrica: resta scelto com'era. */
+  const clienteFuoriRubrica: Cliente | undefined = inModifica && bozza?.cliente && !archivio.clienti.some((c) => c.id === bozza.cliente!.id) ? bozza.cliente : undefined
 
   const cedente = archivio.cedente
-  const cliente = archivio.clienti.find((c) => c.id === clienteId)
+  const cliente = archivio.clienti.find((c) => c.id === clienteId) ?? (clienteFuoriRubrica && clienteId === clienteFuoriRubrica.id ? clienteFuoriRubrica : undefined)
   const ritenutaPossibile = !!(cedente?.ritenuta && cliente?.sostitutoImposta)
 
   const calcolo: Calcolo | null = useMemo(() => {
@@ -195,10 +199,12 @@ export function PaginaNuovaFattura() {
         senzaDatiPagamento: !p.datiPagamentoXml || undefined,
         inversioneInAltriDati: p.inversioneContabile === 'altriDatiGestionali' || undefined,
       }
+      // Anche in modifica si usa un nuovo progressivo: il nome file cambia, così una fattura scartata
+      // dallo SdI si può reinviare (lo SdI rifiuta un nome file già ricevuto).
       const progressivoInvio = fattura.prefattura ? '' : prossimoProgressivo(archivio)
       const dati: DatiFattura = { cedente, cliente, fattura, progressivoInvio }
       const problemi = controllaFattura({ ...dati, progressivoInvio: progressivoInvio || '00001' })
-      if (numeroGiaUsato(archivio, f.numero, f.data, f.sezionale))
+      if (numeroGiaUsato(archivio, f.numero, f.data, f.sezionale, inModifica?.id))
         problemi.push({ livello: 'errore', campo: 'fattura.numero', messaggio: `Il numero ${f.numero} è già stato usato nel ${f.data.slice(0, 4)} in questo registro.` })
       if (problemi.some((x) => x.livello === 'errore')) {
         setEsito({ tipo: 'problemi', problemi })
@@ -229,33 +235,36 @@ export function PaginaNuovaFattura() {
           return
         }
       }
-      const id = nuovoId()
+      const id = inModifica?.id ?? nuovoId()
       const nomeFile = fattura.prefattura ? `Prefattura_${f.numero.replace(/[^A-Za-z0-9]+/g, '-')}.pdf` : r.nomeFile
+      const scadenze =
+        r.calcolo.netto > 0n && f.tipoDocumento !== 'TD04' && !fattura.prefattura
+          ? r.calcolo.rate.filter((x) => x.importo > 0n).map((x) => scadenzaIniziale(x.importo, x.scadenza))
+          : []
       const archiviata: FatturaArchiviata = {
         id,
         dati,
         nomeFile,
         xml: fattura.prefattura ? '' : r.xml,
-        creataIl: new Date().toISOString(),
+        creataIl: inModifica?.creataIl ?? new Date().toISOString(),
+        modificataIl: inModifica ? new Date().toISOString() : undefined,
         totale: formatta(r.calcolo.totale),
         netto: formatta(r.calcolo.netto),
-        scadenze:
-          r.calcolo.netto > 0n && f.tipoDocumento !== 'TD04' && !fattura.prefattura
-            ? r.calcolo.rate.filter((x) => x.importo > 0n).map((x) => scadenzaIniziale(x.importo, x.scadenza))
-            : [],
+        // In modifica gli incassi già registrati restano.
+        scadenze: inModifica ? riportaIncassi(inModifica.scadenze, scadenze) : scadenze,
       }
       const ddt = (archivio.ddt ?? []).map((d) => (f.ddtIds?.includes(d.id) ? { ...d, fatturaId: id, fatturaNumero: f.numero } : d))
       const nuovoArchivio: Archivio = {
-        ...archivio,
+        ...(inModifica ? sostituisciFattura(archivio, archiviata) : { ...archivio, fatture: [...archivio.fatture, archiviata] }),
         ddt,
-        fatture: [...archivio.fatture, archiviata],
         ultimoProgressivo: archivio.ultimoProgressivo + (fattura.prefattura ? 0 : 1),
       }
       await aggiorna(nuovoArchivio)
       const percorso = fattura.prefattura ? await window.api.salvaPdf(pdfHtml(), nomeFile) : await window.api.salvaXml(r.nomeFile, r.xml)
-      setEsito({ tipo: 'ok', nomeFile, percorso, dati, calcolo: r.calcolo })
+      setEsito({ tipo: 'ok', nomeFile, percorso, dati, calcolo: r.calcolo, modificata: !!inModifica })
       setF(fatturaVuota(nuovoArchivio))
       setClienteId('')
+      setInModifica(undefined)
       apriBozza(null)
     } finally {
       setLavoro(false)
@@ -267,20 +276,46 @@ export function PaginaNuovaFattura() {
   const modalita: [string, string][] = imp.modalita
     .filter((m) => m.attiva || m.codice === f.pagamento?.modalita)
     .map((m) => [m.codice, m.descrizione])
-  const clienti = [...archivio.clienti].sort((a, b) => nomeCliente(a).localeCompare(nomeCliente(b)))
+  const clienti = [...archivio.clienti, ...(clienteFuoriRubrica ? [clienteFuoriRubrica] : [])].sort((a, b) => nomeCliente(a).localeCompare(nomeCliente(b)))
+  const annullaModifica = () => {
+    setInModifica(undefined)
+    apriBozza(null)
+    vai('fatture')
+  }
+  const etichettaCrea = inModifica
+    ? f.prefattura ? 'Salva modifiche (PDF)' : 'Salva modifiche e rigenera XML'
+    : f.prefattura ? 'Crea prefattura PDF' : 'Crea fattura XML'
 
   return (
     <div className="pagina">
-      <h1>Nuova fattura</h1>
+      <h1>{inModifica ? `Modifica ${inModifica.dati.fattura.prefattura ? 'prefattura' : 'fattura'} n. ${inModifica.dati.fattura.numero} del ${dataIt(inModifica.dati.fattura.data)}` : 'Nuova fattura'}</h1>
+
+      {inModifica && (
+        <div className="messaggio avviso">
+          {inModifica.dati.fattura.prefattura ? (
+            <>Stai modificando una prefattura già archiviata: salvando la sostituisci e ne crei di nuovo il PDF.</>
+          ) : (
+            <>
+              <strong>Stai modificando un documento già emesso.</strong> Salvando sostituisci quello in archivio e crei un nuovo file XML (con un nuovo progressivo invio, quindi un nuovo nome file).
+              Va bene se la fattura <strong>non è ancora stata inviata</strong> allo SdI, oppure se è stata <strong>scartata</strong>: in quel caso reinviala entro 5 giorni lavorativi con lo stesso numero e la stessa data.
+              Se invece lo SdI l'ha già consegnata o messa a disposizione del cliente, non va modificata: annulla e usa “Nota di credito” da Fatture emesse.
+              {inModifica.scadenze.some((s) => s.incassi.length) && <> Gli incassi già registrati restano sulle scadenze.</>}
+            </>
+          )}
+          <div className="barra-azioni">
+            <BottoneIcona icona="chiudi" titolo="Annulla la modifica e torna a Fatture emesse" testo="Annulla modifica" onClick={annullaModifica} />
+          </div>
+        </div>
+      )}
 
       {esito?.tipo === 'ok' && esito.dati.fattura.prefattura && (
         <div className="messaggio ok">
-          Prefattura n. {esito.dati.fattura.numero} archiviata ✓ {esito.percorso ? `PDF salvato in ${esito.percorso}.` : ''} Quando il cliente paga, da “Fatture emesse” usa “Trasforma in fattura”.
+          Prefattura n. {esito.dati.fattura.numero} {esito.modificata ? 'modificata' : 'archiviata'} ✓ {esito.percorso ? `PDF salvato in ${esito.percorso}.` : ''} Quando il cliente paga, da “Fatture emesse” usa “Trasforma in fattura”.
         </div>
       )}
       {esito?.tipo === 'ok' && !esito.dati.fattura.prefattura && (
         <div className="messaggio ok">
-          Fattura creata e valida ✓ File <code>{esito.nomeFile}</code>
+          {esito.modificata ? 'Fattura modificata e valida ✓' : 'Fattura creata e valida ✓'} File <code>{esito.nomeFile}</code>
           {esito.percorso ? ` salvato in ${esito.percorso}.` : ' archiviata (salvataggio file annullato: puoi rifarlo da “Fatture emesse”).'}
           {' '}Ora puoi caricarla sul portale “Fatture e Corrispettivi” o inviarla con il tuo intermediario.
           <div className="barra-azioni">
@@ -553,7 +588,8 @@ export function PaginaNuovaFattura() {
       )}
 
       <div className="barra-azioni">
-        <BottoneIcona primario icona={f.prefattura ? 'pdf' : 'xml'} titolo={f.prefattura ? 'Crea prefattura PDF' : 'Crea fattura XML'} testo={lavoro ? 'Creo…' : f.prefattura ? 'Crea prefattura PDF' : 'Crea fattura XML'} disabled={!cliente || f.righe.length === 0 || lavoro} onClick={crea} />
+        <BottoneIcona primario icona={f.prefattura ? 'pdf' : 'xml'} titolo={etichettaCrea} testo={lavoro ? 'Salvo…' : etichettaCrea} disabled={!cliente || f.righe.length === 0 || lavoro} onClick={crea} />
+        {inModifica && <button onClick={annullaModifica}>Annulla</button>}
         {!f.prefattura && <span className="nota">Progressivo invio: {prossimoProgressivo(archivio)}{p.allegaPdf ? ' · PDF allegato nell’XML' : ''}</span>}
       </div>
     </div>
